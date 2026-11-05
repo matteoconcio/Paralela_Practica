@@ -1,0 +1,14 @@
+# Ejemplo del enunciado:  f(x,y,z) = 3xy + 4yz + 2x + 5   en (1, 2, 3)
+# Resultado esperado:     grad f(1,2,3) = (8, 15, 8)
+#
+# n  neq
+3 1
+# monomios de la ecuacion
+4
+# coef  ex ey ez
+3  1 1 0
+4  0 1 1
+2  1 0 0
+5  0 0 0
+# punto (x, y, z)
+1 2 3

@@ -1,0 +1,107 @@
+#ifndef SISTEMA_H
+#define SISTEMA_H
+
+#include <stddef.h>
+#include <omp.h>
+
+/* ==================================================================
+   REPRESENTACIÓN DE LA FUNCIÓN
+   Un sistema de 'neq' ecuaciones polinómicas en 'n' variables.
+   Un polinomio escalar (apartado 2.1.1) es un sistema con neq = 1.
+
+   Todos los monomios se guardan en arrays CONTIGUOS:
+     ecuación e  -> monomios t en [ini[e], ini[e+1])
+     monomio  t  -> coeficiente coef[t]
+                    exponentes  expo[t*n + 0 .. t*n + n-1]
+   Exponente 0 = la variable no aparece; un monomio con todos los
+   exponentes a 0 es el término independiente.
+   ================================================================== */
+typedef struct {
+    int     n;      /* número de variables              */
+    int     neq;    /* número de ecuaciones             */
+    int     M;      /* número total de monomios         */
+    int     maxe;   /* exponente máximo presente        */
+    int    *ini;    /* [neq+1] inicio de cada ecuación  */
+    double *coef;   /* [M]                              */
+    int    *expo;   /* [M*n]                            */
+    double *x;      /* [n] punto de evaluación          */
+} Sistema;
+
+/* ---------------- creación / lectura / impresión ---------------- */
+Sistema *sistema_crear(int n, int neq, int M);
+Sistema *sistema_leer(const char *fichero);
+Sistema *sistema_aleatorio(int n, int neq, int k, double densidad, unsigned semilla);
+void     sistema_liberar(Sistema *s);
+
+void imprimir_sistema(const Sistema *s);      /* la función de partida   */
+void imprimir_derivadas(const Sistema *s);    /* PASO 1 y PASO 2         */
+
+/* ---------------- tabla de potencias (sustituye a pow) ----------
+   pot[v*(maxe+1) + e] = x_v ^ e        (pot[v*(maxe+1) + 0] = 1)    */
+double *potencias_crear(const Sistema *s);
+void    potencias_calcular(const Sistema *s, double *pot);
+
+/* ---------------- NÚCLEO COMÚN (PASO 3) --------------------------
+   Derivada parcial respecto a x_i de los monomios [a, b), evaluada
+   en el punto. Regla: d/dx_i (c·x_i^e·resto) = c·e·x_i^(e-1)·resto
+   La usan TODAS las versiones (secuencial y paralelas).            */
+static inline double derivada_parcial(const Sistema *s, const double *pot,
+                                      int a, int b, int i)
+{
+    const int n = s->n, S = s->maxe + 1;
+    double acum = 0.0;
+    for (int t = a; t < b; t++) {
+        const int *e = s->expo + (size_t)t * n;
+        if (e[i] == 0) continue;                    /* no depende de x_i */
+        double prod = s->coef[t] * e[i];            /* nuevo coeficiente */
+        for (int v = 0; v < n; v++)
+            prod *= pot[v * S + e[v] - (v == i)];   /* x_i baja 1 grado  */
+        acum += prod;
+    }
+    return acum;
+}
+
+/* error relativo: max|ref-v| / max|ref| */
+double error_rel_max(const double *ref, const double *v, int len);
+
+/* ---------------- medición de carga por hilo ---------------------
+   Un elemento por hilo, 64 bytes (una línea de caché) -> sin false
+   sharing. Solo se mide en una pasada aparte (g_medir = 1), nunca
+   durante la medición de tiempos.                                 */
+#define MAX_HILOS 64
+typedef struct { double t; long it; char pad[48]; } CargaHilo;
+extern CargaHilo g_carga[MAX_HILOS];
+extern int g_medir;
+void carga_reset(void);
+
+#define CARGA_INI()  double _tc = g_medir ? omp_get_wtime() : 0.0
+#define CARGA_FIN(tid)                                              \
+    do { if (g_medir) { int _h = (tid);                             \
+         if (_h < MAX_HILOS) { g_carga[_h].t += omp_get_wtime() - _tc; \
+                               g_carga[_h].it++; } } } while (0)
+
+/* ---------------- versiones del GRADIENTE (gradiente.c) ---------- */
+typedef void (*Version)(const Sistema *s, const double *pot, double *out);
+
+extern int g_p_ext, g_p_int;   /* reparto de hilos del paralelismo anidado */
+
+void grad_secuencial   (const Sistema *s, const double *pot, double *g);
+void grad_omp_basico   (const Sistema *s, const double *pot, double *g);
+void grad_omp_collapse (const Sistema *s, const double *pot, double *g);
+void grad_omp_sections (const Sistema *s, const double *pot, double *g);
+void grad_omp_static   (const Sistema *s, const double *pot, double *g);
+void grad_omp_dynamic  (const Sistema *s, const double *pot, double *g);
+void grad_omp_guided   (const Sistema *s, const double *pot, double *g);
+void grad_omp_anidado  (const Sistema *s, const double *pot, double *g);
+
+/* ---------------- versiones del JACOBIANO (jacobiano.c) ---------- */
+void jac_secuencial    (const Sistema *s, const double *pot, double *J);
+void jac_omp_basico    (const Sistema *s, const double *pot, double *J);
+void jac_omp_collapse  (const Sistema *s, const double *pot, double *J);
+void jac_omp_sections  (const Sistema *s, const double *pot, double *J);
+void jac_omp_static    (const Sistema *s, const double *pot, double *J);
+void jac_omp_dynamic   (const Sistema *s, const double *pot, double *J);
+void jac_omp_guided    (const Sistema *s, const double *pot, double *J);
+void jac_omp_anidado   (const Sistema *s, const double *pot, double *J);
+
+#endif
