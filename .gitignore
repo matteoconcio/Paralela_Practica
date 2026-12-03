@@ -1,0 +1,8 @@
+# Ejecutable y objetos
+pp
+*.o
+
+# Resultados de medir_version.sh
+resultados/
+resultados_*.tar.gz
+*.csv
