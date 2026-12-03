@@ -105,16 +105,21 @@ void jac_omp_guided(const Sistema *s, const double *pot, double *J)
 /* ----------------------- ANIDADO: ecuaciones x variables ---------- */
 /* Externo: ecuaciones (g_p_ext hilos). Interno: variables (g_p_int).
    Se crea UNA región interna por ecuación (no una por elemento),
-   para que cada región tenga trabajo suficiente.                    */
+   para que cada región tenga trabajo suficiente.
+   v2: la carga se mide en cada hilo INTERNO (id = ext*g_p_int + int). */
 void jac_omp_anidado(const Sistema *s, const double *pot, double *J)
 {
     #pragma omp parallel for num_threads(g_p_ext)
     for (int e = 0; e < s->neq; e++) {
-        CARGA_INI();
+        const int ext = omp_get_thread_num();
         const int a = s->ini[e], b = s->ini[e + 1];
-        #pragma omp parallel for num_threads(g_p_int)
-        for (int j = 0; j < s->n; j++)
-            JAC(e, j) = derivada_parcial(s, pot, a, b, j);
-        CARGA_FIN(omp_get_thread_num());
+        #pragma omp parallel num_threads(g_p_int)
+        {
+            CARGA_INI();
+            #pragma omp for nowait
+            for (int j = 0; j < s->n; j++)
+                JAC(e, j) = derivada_parcial(s, pot, a, b, j);
+            CARGA_FIN(ext * g_p_int + omp_get_thread_num());
+        }
     }
 }

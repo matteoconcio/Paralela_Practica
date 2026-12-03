@@ -8,7 +8,11 @@
      ./pp jac  -f fichero.txt            Jacobiano de un sistema leído
      ./pp jac  -r N NEQ K                sistema aleatorio: NEQ ecuaciones de K monomios
    Opciones:
-     -p 2,4,6,8   lista de hilos                 (por defecto 2,4,6,8)
+     -p 1,2,4,6,8,12  lista de hilos             (por defecto 1,2,4,6,8,12)
+     -V lista     versiones a ejecutar, separadas por comas (por defecto todas):
+                  omp_basico,omp_collapse,omp_sections,omp_static,
+                  omp_dynamic,omp_guided,omp_anidado
+                  (la secuencial se ejecuta siempre: es la referencia)
      -R 5         repeticiones por medida (mediana)
      -it 0        llamadas por medida (0 = automático, ~0.3 s secuencial)
      -d 0.5       densidad de exponentes no nulos (aleatorio)
@@ -53,6 +57,7 @@ typedef struct {
     int hilos[32], nh;
     int reps, iters, verbose;
     const char *csv;
+    const char *sel;         /* -V: versiones elegidas (NULL = todas) */
 } Config;
 
 /* ---------------------------------------------------------------- */
@@ -61,7 +66,8 @@ static void uso(void)
     fprintf(stderr,
         "Uso: ./pp grad (-f fichero | -r N M)      [opciones]\n"
         "     ./pp jac  (-f fichero | -r N NEQ K)  [opciones]\n"
-        "Opciones: -p 2,4,6,8  -R 5  -it 0  -d 0.5  -s 1  -csv res.csv  -v\n");
+        "Opciones: -p 1,2,4,6,8,12  -V omp_basico,...  -R 5  -it 0  -d 0.5  -s 1\n"
+        "          -csv res.csv  -v\n");
     exit(1);
 }
 
@@ -69,7 +75,7 @@ static Config leer_args(int argc, char **argv)
 {
     Config c = {0};
     c.densidad = 0.5; c.semilla = 1; c.reps = 5; c.iters = 0;
-    int def[] = {2, 4, 6, 8}; c.nh = 4; memcpy(c.hilos, def, sizeof def);
+    int def[] = {1, 2, 4, 6, 8, 12}; c.nh = 6; memcpy(c.hilos, def, sizeof def);
 
     if (argc < 3) uso();
     if      (!strcmp(argv[1], "grad")) c.jac = 0;
@@ -94,12 +100,37 @@ static Config leer_args(int argc, char **argv)
         else if (!strcmp(argv[a], "-d")   && a + 1 < argc) c.densidad = atof(argv[++a]);
         else if (!strcmp(argv[a], "-s")   && a + 1 < argc) c.semilla  = (unsigned)atoi(argv[++a]);
         else if (!strcmp(argv[a], "-csv") && a + 1 < argc) c.csv      = argv[++a];
+        else if (!strcmp(argv[a], "-V")   && a + 1 < argc) c.sel      = argv[++a];
         else if (!strcmp(argv[a], "-v")) c.verbose = 1;
         else uso();
     }
     if (!c.fichero && c.n <= 0) uso();
+    if (c.sel && strcmp(c.sel, "all")) {               /* nombres válidos en -V */
+        static const char *ok[] = {"omp_basico", "omp_collapse", "omp_sections", "omp_static",
+                                   "omp_dynamic", "omp_guided", "omp_anidado"};
+        char copia[256];
+        snprintf(copia, sizeof copia, "%s", c.sel);
+        for (char *t = strtok(copia, ","); t; t = strtok(NULL, ",")) {
+            int valido = 0;
+            for (int k = 0; k < 7; k++) if (!strcmp(t, ok[k])) valido = 1;
+            if (!valido) { fprintf(stderr, "Version desconocida en -V: %s\n", t); uso(); }
+        }
+    }
     if (c.reps < 1) c.reps = 1;
     return c;
+}
+
+/* ¿Está 'nombre' en la lista de -V? (sin -V se ejecutan todas) */
+static int seleccionada(const Config *c, const char *nombre)
+{
+    if (!c->sel || !strcmp(c->sel, "all")) return 1;
+    size_t n = strlen(nombre);
+    for (const char *p = c->sel; (p = strstr(p, nombre)) != NULL; p += n) {
+        int ini_ok = (p == c->sel) || p[-1] == ',';
+        int fin_ok = p[n] == '\0' || p[n] == ',';
+        if (ini_ok && fin_ok) return 1;
+    }
+    return 0;
 }
 
 /* ------------------------- MEDICIÓN ------------------------------- */
@@ -294,6 +325,7 @@ int main(int argc, char **argv)
 
     /* ---------- versiones OpenMP x número de hilos ---------- */
     for (int v = 0; v < NVERS; v++) {
+        if (!seleccionada(&c, vers[v].nombre)) continue;
         for (int h = 0; h < c.nh; h++) {
             int p = c.hilos[h];
             omp_set_num_threads(p);
@@ -309,6 +341,7 @@ int main(int argc, char **argv)
     }
 
     /* ---------- estudio de paralelismo anidado: p = p_ext x p_int ---------- */
+    if (seleccionada(&c, "omp_anidado")) {
     printf("  Paralelismo anidado (externo: %s, interno: %s)\n",
            c.jac ? "ecuaciones" : "variables", c.jac ? "variables" : "monomios");
     omp_set_max_active_levels(2);
@@ -322,12 +355,14 @@ int main(int argc, char **argv)
             potencias_calcular(s, pot);
             f_ani(s, pot, out);
             double err = error_rel_max(ref, out, len);
-            double des = medir_carga(f_ani, s, pot, out, iters, g_p_ext, c.verbose);
+            /* v2: la carga se mide en TODOS los hilos (externos x internos) */
+            double des = medir_carga(f_ani, s, pot, out, iters, g_p_ext * g_p_int, c.verbose);
             fila(csv, &c, s, "omp_anidado", g_p_ext, g_p_int, Ts, Tp, des, err);
         }
         printf("\n");
     }
     omp_set_max_active_levels(1);
+    }
 
     if (csv) { fclose(csv); printf("Resultados anadidos a %s\n", c.csv); }
     free(ref); free(out); free(pot);

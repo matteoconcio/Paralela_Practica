@@ -112,18 +112,25 @@ void grad_omp_guided(const Sistema *s, const double *pot, double *g)
 /* Nivel externo: variables (g_p_ext hilos).
    Nivel interno: monomios  (g_p_int hilos por cada hilo externo).
    Total de hilos = g_p_ext * g_p_int. Requiere
-   omp_set_max_active_levels(2) (lo hace main antes de llamarla).    */
+   omp_set_max_active_levels(2) (lo hace main antes de llamarla).
+   v2: la carga se mide en cada hilo INTERNO (id = ext*g_p_int + int).
+   "nowait" hace que cada hilo apunte su tiempo de cálculo antes de
+   esperar a los demás; la suma (reduction) se hace al cerrar la región. */
 void grad_omp_anidado(const Sistema *s, const double *pot, double *g)
 {
     const int a = s->ini[0], b = s->ini[1];
     #pragma omp parallel for num_threads(g_p_ext)
     for (int i = 0; i < s->n; i++) {
-        CARGA_INI();
+        const int ext = omp_get_thread_num();
         double acum = 0.0;
-        #pragma omp parallel for num_threads(g_p_int) reduction(+:acum)
-        for (int t = a; t < b; t++)
-            acum += derivada_parcial(s, pot, t, t + 1, i);
+        #pragma omp parallel num_threads(g_p_int) reduction(+:acum)
+        {
+            CARGA_INI();
+            #pragma omp for nowait
+            for (int t = a; t < b; t++)
+                acum += derivada_parcial(s, pot, t, t + 1, i);
+            CARGA_FIN(ext * g_p_int + omp_get_thread_num());
+        }
         g[i] = acum;
-        CARGA_FIN(omp_get_thread_num());
     }
 }
