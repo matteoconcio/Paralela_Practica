@@ -1,0 +1,62 @@
+Paralelismo anidado de la v3, sin afinidad y con afinidad (mejoras B5 y B7)
+5 dic 2026, servidor luna (2 x Xeon E5-2603 v4, 12 núcleos)
+Horas del servidor (UTC): sin afinidad y close de 16:47 a 16:49;
+comprobación de afinidad y spread,close de 17:11 a 17:13.
+
+Código medido: v3 (main tras el PR #4), compilado con make (-O2 -fopenmp).
+
+1) Medida: 3 ejecuciones de cada entorno, como en ../anidado_repeticion/
+   for r in 1 2 3; do
+     for c in "200 1000" "500 4000"; do
+       ./pp grad -r $c -d 0.5 -s 1 -p 12 -R 5 -V omp_anidado -csv <fichero>.csv > /dev/null
+     done
+   done
+
+   anidado_v3.csv          sin variables OMP_ fijadas
+   anidado_v3_close.csv    con OMP_PLACES=cores OMP_PROC_BIND=close
+   anidado_v3_spread.csv   con OMP_PLACES=cores OMP_PROC_BIND=spread,close
+
+2) Comprobación de la colocación de los hilos (afinidad.txt), reparto 4 x 3:
+   export OMP_PLACES=cores OMP_DISPLAY_AFFINITY=true
+   export OMP_AFFINITY_FORMAT="%L %N %a %n %A"
+   for b in close spread,close; do echo "== $b (4x3)"
+     OMP_PROC_BIND=$b ./pp grad -r 50 200 -d 0.5 -s 1 -p 12 -R 1 -it 1 -V omp_anidado 2>&1 >/dev/null |
+     awk '$1==2 && $2==3 {print $3"."$4"->"$5}' | sort -u | paste -sd' '
+   done
+
+   Cada par "e.i->c" es: hilo externo e, hilo interno i, núcleo c.
+
+Speedup con 12 hilos, mediana de 3 ejecuciones
+(v2: ../anidado_repeticion/anidado.csv):
+
+  Caso M     v2      v3      v3+close   v3+spread,close
+  12 x 1    11,43   11,50    10,69      10,73
+   6 x 2     6,06    6,85     2,98       8,26
+   4 x 3     3,58    7,67     2,23       8,22
+   3 x 4     1,86    7,19     2,60       8,15
+   2 x 6     0,93    8,46     3,32       8,03
+   1 x 12    0,21    4,81     7,53       7,52
+
+  Caso L     v2      v3      v3+close   v3+spread,close
+  12 x 1    11,85   12,19    12,19      12,19
+   6 x 2     9,52   10,49     5,93      12,14
+   4 x 3     7,76   10,12     4,02      10,00
+   3 x 4     4,85    9,96     3,95       9,98
+   2 x 6     5,25    9,99     5,97       9,95
+   1 x 12    1,94    8,76     9,93       9,94
+
+Conclusiones:
+- B5 (una región interna por hilo externo) sube todos los repartos con nivel
+  interno: en L, los intermedios pasan de 4,9-9,5 a 10-10,5.
+- La variación entre ejecuciones (máx./mín.) baja de 6,16 en la v2 a 1,26
+  en la v3 sin afinidad, y a 1,03 en M con spread,close. En L con
+  spread,close, 6 x 2 da 12,14, 9,95 y 12,17.
+- Con close en los dos niveles, los equipos internos se solapan. En 4 x 3
+  ocupan los núcleos 0-2, 1-3, 2-4 y 3-5 (12 hilos en 6 núcleos, hasta 3
+  por núcleo), y el speedup queda en unos 12 / 3 = 4 (medido en L: 4,02).
+  La misma regla da 6 para 6 x 2 y 2 x 6 (medido 5,93 y 5,97) y 4 para
+  3 x 4 (medido 3,95).
+- Con spread,close cada equipo tiene su propio trozo de la máquina
+  (4 x 3: núcleos 0-2, 3-5, 6-8 y 9-11), sin solapes.
+- Con afinidad (close o spread,close), 12 x 1 en M baja de 11,50 a 10,7.
+  Queda por explicar.
