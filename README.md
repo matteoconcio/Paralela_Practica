@@ -17,6 +17,7 @@ make clean
 ```bash
 ./pp grad -f ejemplo.txt                 # gradiente de una función leída de fichero
 ./pp grad -r 200 1000                    # función aleatoria: 200 variables, 1000 monomios
+./pp grad -r 50 200 -P 120               # la misma clase de función, evaluada en 120 puntos
 ./pp jac  -f sistema_ejemplo.txt         # Jacobiano de un sistema leído de fichero
 ./pp jac  -r 100 10 500                  # sistema aleatorio: 10 ecuaciones de 500 monomios
 ```
@@ -24,6 +25,7 @@ make clean
 | Opción | Significado | Por defecto |
 | --- | --- | --- |
 | `-p 1,2,4` | Lista de números de hilos | `1,2,4,6,8,12` |
+| `-P 120` | Número de puntos donde se evalúa el gradiente (solo `grad`). El primero es el de siempre y los que falten se generan con la semilla; con `-f` y sin `-P` se usan los puntos del fichero | `1` |
 | `-V omp_basico,omp_anidado` | Versiones que se ejecutan (la secuencial siempre se ejecuta) | todas |
 | `-ch 4` | Tamaño de bloque (chunk) de `omp_static`, `omp_dynamic` y `omp_guided` (0 = el de OpenMP) | 0 |
 | `-R 5` | Repeticiones por medida (se toma la mediana) | 5 |
@@ -34,8 +36,20 @@ make clean
 | `-v` | Muestra la carga de cada hilo | — |
 
 Versiones: `omp_basico`, `omp_collapse`, `omp_sections`, `omp_static`,
-`omp_dynamic`, `omp_guided` y `omp_anidado` (prueba todos los repartos
-externo × interno de cada número de hilos).
+`omp_dynamic`, `omp_guided` y `omp_anidado` (variables × monomios: prueba
+todos los repartos externo × interno de cada número de hilos). Con varios
+puntos, estas versiones los recorren de uno en uno y reparten dentro de cada
+punto como con uno solo.
+
+Desde v4 hay dos versiones más, que reparten los puntos y solo se ejecutan
+con `-P` mayor que 1 (o si se piden en `-V`):
+
+- `omp_puntos`: cada hilo calcula el gradiente completo de un bloque de puntos.
+- `omp_anidado_pv`: anidado puntos × variables (externo: bloques de puntos;
+  interno: las variables de cada punto), con todos los repartos.
+
+Sin `-P` la salida es la misma que en v3; el CSV lleva al final la columna
+`puntos`.
 
 Para cada versión el programa muestra el tiempo, el speedup, la eficiencia,
 el overhead (p·Tp − Ts), el desequilibrio de carga (máximo / media) y el error
@@ -51,6 +65,7 @@ k                      número de monomios de la ecuación 1
 coef e1 e2 ... en      una línea por monomio: coeficiente y exponente de cada variable
 ...                    (k y sus monomios para cada ecuación)
 x1 x2 ... xn           punto donde se evalúa
+x1 x2 ... xn           (opcional, desde v4) más puntos, uno por línea
 ```
 
 Ejemplo (`ejemplo.txt`): f(x,y,z) = 3xy + 4yz + 2x + 5 en (1,2,3) → ∇f = (8, 15, 8).
@@ -81,6 +96,18 @@ Mide las dos carpetas con el mismo `medir_version.sh`, una detrás de otra, y
 deja `resultados_comparacion.tar.gz` y un `resumen.txt` con el speedup por
 hilos de cada versión.
 
+### Medir con varios puntos (desde v4)
+
+```bash
+nohup bash herramientas/medir_puntos.sh > puntos.log 2>&1 &
+```
+
+Desde la carpeta del código. Mide todas las versiones con 1 a 12 hilos en los
+casos S (P = 12 y P = 120) y M (P = 12), y repite 3 veces el anidado con
+12 hilos, sin afinidad y con `OMP_PLACES=cores OMP_PROC_BIND=spread,close`
+(incluye M y L con P = 1 para compararlos con las medidas de v3). Deja
+`resultados/puntos_<fecha>/` con un `resumen.txt` y un `.tar.gz`.
+
 ## Estructura del repositorio
 
 | Ruta | Contenido |
@@ -89,6 +116,7 @@ hilos de cada versión.
 | `ejemplo.txt`, `sistema_ejemplo.txt` | Ejemplos del enunciado |
 | `medir_version.sh` | Batería de medida de una versión |
 | `herramientas/comparar_versiones.sh` | Mide dos versiones seguidas y resume la comparación |
+| `herramientas/medir_puntos.sh` | Medidas con varios puntos de evaluación (desde v4) |
 | `mediciones/<fecha>_luna/` | Resultados guardados de cada medición en el servidor |
 | `prototipos/` | Primera implementación (evaluación en varios puntos), guardada como referencia; ver su README |
 
@@ -109,3 +137,4 @@ hilos de cada versión.
 | v1 | Código inicial: secuencial + 7 versiones OpenMP, gradiente y Jacobiano |
 | v2 | Infraestructura de medida: opción `-V`, hilos por defecto 1–12, carga de los hilos internos del anidado, script `medir_version.sh` y este README. El cálculo no cambia |
 | v3 | Mejor reparto del trabajo: anidado con una sola región interna por hilo externo (antes, una por variable), collapse con `reduction` sobre el array en lugar de `atomic`, y opción `-ch` para el chunk de la planificación (por defecto igual que v2) |
+| v4 | Evaluación en P puntos: opción `-P` (por defecto 1, igual que v3), varios puntos en el fichero, versiones `omp_puntos` y `omp_anidado_pv` (puntos × variables) y script `herramientas/medir_puntos.sh` |

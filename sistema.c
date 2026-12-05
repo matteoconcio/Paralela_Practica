@@ -24,7 +24,7 @@ static void *xmalloc(size_t bytes)
 Sistema *sistema_crear(int n, int neq, int M)
 {
     Sistema *s = xmalloc(sizeof *s);
-    s->n = n; s->neq = neq; s->M = M; s->maxe = 0;
+    s->n = n; s->neq = neq; s->M = M; s->maxe = 0; s->P = 1;
     s->ini  = xmalloc((size_t)(neq + 1) * sizeof(int));
     s->coef = xmalloc((size_t)M * sizeof(double));
     s->expo = xmalloc((size_t)M * n * sizeof(int));
@@ -52,7 +52,8 @@ static void calcular_maxe(Sistema *s)
        coef e1 e2 ... en       <- k1 líneas
        k2
        ...
-       x1 x2 ... xn            <- punto de evaluación              */
+       x1 x2 ... xn            <- punto de evaluación
+       x1 x2 ... xn            <- (v4, opcional) más puntos, uno por línea */
 static int leer_token(FILE *f, char *buf, size_t tam)
 {
     int c;
@@ -119,10 +120,26 @@ Sistema *sistema_leer(const char *fichero)
     }
 
     Sistema *s = xmalloc(sizeof *s);
-    s->n = n; s->neq = neq; s->M = M;
+    s->n = n; s->neq = neq; s->M = M; s->P = 1;
     s->ini = ini; s->coef = coef; s->expo = expo;
     s->x = xmalloc((size_t)n * sizeof(double));
     for (int v = 0; v < n; v++) s->x[v] = leer_num(f, "coordenada del punto");
+
+    /* v4: puntos adicionales hasta el final del fichero (n números cada uno) */
+    char b[64];
+    int v = 0;                                          /* coordenada que toca leer */
+    while (leer_token(f, b, sizeof b)) {
+        if (v == 0) {                                   /* empieza un punto nuevo */
+            s->x = realloc(s->x, (size_t)(s->P + 1) * n * sizeof(double));
+            if (!s->x) { fprintf(stderr, "Sin memoria\n"); exit(1); }
+        }
+        char *fin;
+        s->x[(size_t)s->P * n + v] = strtod(b, &fin);
+        if (*fin) { fprintf(stderr, "Valor no numerico '%s' (punto %d)\n", b, s->P + 1); exit(1); }
+        if (++v == n) { v = 0; s->P++; }
+    }
+    if (v != 0) { fprintf(stderr, "El punto %d esta incompleto (%d de %d coordenadas)\n",
+                          s->P + 1, v, n); exit(1); }
     fclose(f);
     calcular_maxe(s);
     return s;
@@ -149,18 +166,40 @@ Sistema *sistema_aleatorio(int n, int neq, int k, double densidad, unsigned semi
     return s;
 }
 
-/* ====================== POTENCIAS DEL PUNTO ======================== */
-double *potencias_crear(const Sistema *s)
+/* ====================== PUNTOS DE EVALUACIÓN (v4) ==================
+   Deja la función con P puntos. Si ya tiene P o más, se quedan los P
+   primeros. Si faltan, se generan con rand() en [0.5, 1.5], igual que
+   el punto de sistema_aleatorio(): así el punto 0 es siempre el de
+   la v3 y con la misma semilla salen siempre los mismos puntos.     */
+void sistema_puntos(Sistema *s, int P)
 {
-    return xmalloc((size_t)s->n * (s->maxe + 1) * sizeof(double));
+    if (P < 1) P = 1;
+    if (P > s->P) {
+        s->x = realloc(s->x, (size_t)P * s->n * sizeof(double));
+        if (!s->x) { fprintf(stderr, "Sin memoria\n"); exit(1); }
+        for (size_t q = (size_t)s->P * s->n; q < (size_t)P * s->n; q++)
+            s->x[q] = 0.5 + rand() / (double)RAND_MAX;
+    }
+    s->P = P;
 }
 
+/* ====================== POTENCIAS DE LOS PUNTOS ==================== */
+double *potencias_crear(const Sistema *s)
+{
+    return xmalloc((size_t)s->P * potencias_tam(s) * sizeof(double));
+}
+
+/* v4: una tabla por punto (con P = 1 hace exactamente lo de la v3) */
 void potencias_calcular(const Sistema *s, double *pot)
 {
     const int S = s->maxe + 1;
-    for (int v = 0; v < s->n; v++) {
-        pot[v * S] = 1.0;
-        for (int e = 1; e < S; e++) pot[v * S + e] = pot[v * S + e - 1] * s->x[v];
+    for (int p = 0; p < s->P; p++) {
+        const double *x = s->x + (size_t)p * s->n;
+        double *t = pot + (size_t)p * potencias_tam(s);
+        for (int v = 0; v < s->n; v++) {
+            t[v * S] = 1.0;
+            for (int e = 1; e < S; e++) t[v * S + e] = t[v * S + e - 1] * x[v];
+        }
     }
 }
 
