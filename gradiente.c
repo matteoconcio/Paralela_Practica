@@ -111,28 +111,39 @@ void grad_omp_guided(const Sistema *s, const double *pot, double *g)
 }
 
 /* ----------------------- ANIDADO: g_p_ext x g_p_int --------------- */
-/* Nivel externo: variables (g_p_ext hilos).
+/* Nivel externo: variables (g_p_ext hilos), en bloques contiguos.
    Nivel interno: monomios  (g_p_int hilos por cada hilo externo).
    Total de hilos = g_p_ext * g_p_int. Requiere
    omp_set_max_active_levels(2) (lo hace main antes de llamarla).
-   v2: la carga se mide en cada hilo INTERNO (id = ext*g_p_int + int).
-   "nowait" hace que cada hilo apunte su tiempo de cálculo antes de
-   esperar a los demás; la suma (reduction) se hace al cerrar la región. */
+
+   v3: cada hilo externo abre UNA sola región interna por cálculo
+   (antes, una por variable: n regiones). Su equipo se reparte los
+   monomios y cada hilo interno calcula, para sus monomios, las
+   derivadas de TODAS las variables del bloque; las sumas parciales
+   se combinan con una reduction sobre ese trozo de g.
+   La carga se mide en cada hilo interno (id = ext*g_p_int + int).  */
 void grad_omp_anidado(const Sistema *s, const double *pot, double *g)
 {
-    const int a = s->ini[0], b = s->ini[1];
-    #pragma omp parallel for num_threads(g_p_ext)
-    for (int i = 0; i < s->n; i++) {
-        const int ext = omp_get_thread_num();
-        double acum = 0.0;
-        #pragma omp parallel num_threads(g_p_int) reduction(+:acum)
-        {
-            CARGA_INI();
-            #pragma omp for nowait
-            for (int t = a; t < b; t++)
-                acum += derivada_parcial(s, pot, t, t + 1, i);
-            CARGA_FIN(ext * g_p_int + omp_get_thread_num());
+    const int a = s->ini[0], b = s->ini[1], n = s->n;
+    #pragma omp parallel num_threads(g_p_ext)
+    {
+        const int ext = omp_get_thread_num(), pe = omp_get_num_threads();
+        const int i0 = (int)((long)n * ext / pe);         /* bloque de variables */
+        const int i1 = (int)((long)n * (ext + 1) / pe);   /* de este hilo externo */
+        const int len = i1 - i0;
+        double *acc = g + i0;
+        for (int k = 0; k < len; k++) acc[k] = 0.0;
+
+        if (len > 0) {
+            #pragma omp parallel num_threads(g_p_int) reduction(+: acc[:len])
+            {
+                CARGA_INI();
+                #pragma omp for nowait
+                for (int t = a; t < b; t++)
+                    for (int k = 0; k < len; k++)
+                        acc[k] += derivada_parcial(s, pot, t, t + 1, i0 + k);
+                CARGA_FIN(ext * g_p_int + omp_get_thread_num());
+            }
         }
-        g[i] = acum;
     }
 }
