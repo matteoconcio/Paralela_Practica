@@ -96,6 +96,7 @@ hilos de cada versión.
 | Fecha | Versiones | Resultado principal | Carpeta |
 | --- | --- | --- | --- |
 | 5 dic 2026 | v1 y v2 | Speedup de 11,9 con 12 hilos en el caso L (eficiencia 0,99). v2 rinde igual que v1: 36 de 36 configuraciones del caso L dentro del ±5 % | `mediciones/2026-12-05_luna/` |
+| 5 dic 2026 | v2, solo anidado (3 ejecuciones) | Los repartos intermedios del anidado son inestables (2 × 6 en L: 1,04 · 6,44 · 5,25); 12 × 1 es estable. Las diferencias del anidado entre v1 y v2 eran ruido | `mediciones/2026-12-05_luna/anidado_repeticion/` |
 
 ## Versiones
 
