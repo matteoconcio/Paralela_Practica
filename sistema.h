@@ -84,6 +84,7 @@ void carga_reset(void);
 typedef void (*Version)(const Sistema *s, const double *pot, double *out);
 
 extern int g_p_ext, g_p_int;   /* reparto de hilos del paralelismo anidado */
+extern int g_chunk;            /* -ch: bloque de static/dynamic/guided (0 = OpenMP) */
 
 void grad_secuencial   (const Sistema *s, const double *pot, double *g);
 void grad_omp_basico   (const Sistema *s, const double *pot, double *g);

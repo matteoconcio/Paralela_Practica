@@ -7,6 +7,7 @@
 #include "sistema.h"
 
 int g_p_ext = 1, g_p_int = 1;
+int g_chunk = 0;   /* -ch: tamaño de bloque de static/dynamic/guided (0 = el de OpenMP) */
 
 /* ----------------------- SECUENCIAL (referencia) ------------------ */
 void grad_secuencial(const Sistema *s, const double *pot, double *g)
@@ -77,37 +78,35 @@ void grad_omp_sections(const Sistema *s, const double *pot, double *g)
 }
 
 /* ----------------------- PLANIFICACIONES -------------------------- */
-void grad_omp_static(const Sistema *s, const double *pot, double *g)
+/* v3: schedule(runtime) + omp_set_schedule(tipo, g_chunk). El tipo
+   sigue fijo en cada versión; el tamaño de bloque se elige con -ch.
+   Con -ch 0 (por defecto) se usa el de OpenMP, igual que en v2.    */
+static void plan_bucle(const Sistema *s, const double *pot, double *g,
+                       omp_sched_t tipo)
 {
     const int a = s->ini[0], b = s->ini[1];
-    #pragma omp parallel for schedule(static)
+    omp_set_schedule(tipo, g_chunk);
+    #pragma omp parallel for schedule(runtime)
     for (int i = 0; i < s->n; i++) {
         CARGA_INI();
         g[i] = derivada_parcial(s, pot, a, b, i);
         CARGA_FIN(omp_get_thread_num());
     }
+}
+
+void grad_omp_static(const Sistema *s, const double *pot, double *g)
+{
+    plan_bucle(s, pot, g, omp_sched_static);
 }
 
 void grad_omp_dynamic(const Sistema *s, const double *pot, double *g)
 {
-    const int a = s->ini[0], b = s->ini[1];
-    #pragma omp parallel for schedule(dynamic)
-    for (int i = 0; i < s->n; i++) {
-        CARGA_INI();
-        g[i] = derivada_parcial(s, pot, a, b, i);
-        CARGA_FIN(omp_get_thread_num());
-    }
+    plan_bucle(s, pot, g, omp_sched_dynamic);
 }
 
 void grad_omp_guided(const Sistema *s, const double *pot, double *g)
 {
-    const int a = s->ini[0], b = s->ini[1];
-    #pragma omp parallel for schedule(guided)
-    for (int i = 0; i < s->n; i++) {
-        CARGA_INI();
-        g[i] = derivada_parcial(s, pot, a, b, i);
-        CARGA_FIN(omp_get_thread_num());
-    }
+    plan_bucle(s, pot, g, omp_sched_guided);
 }
 
 /* ----------------------- ANIDADO: g_p_ext x g_p_int --------------- */

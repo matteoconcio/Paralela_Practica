@@ -69,37 +69,34 @@ void jac_omp_sections(const Sistema *s, const double *pot, double *J)
 }
 
 /* ----------------------- PLANIFICACIONES (sobre collapse) --------- */
-void jac_omp_static(const Sistema *s, const double *pot, double *J)
+/* v3: schedule(runtime) + omp_set_schedule(tipo, g_chunk), como en el
+   gradiente: el tamaño de bloque se elige con -ch (0 = el de OpenMP). */
+static void plan_jac(const Sistema *s, const double *pot, double *J,
+                     omp_sched_t tipo)
 {
-    #pragma omp parallel for collapse(2) schedule(static)
+    omp_set_schedule(tipo, g_chunk);
+    #pragma omp parallel for collapse(2) schedule(runtime)
     for (int e = 0; e < s->neq; e++)
         for (int j = 0; j < s->n; j++) {
             CARGA_INI();
             JAC(e, j) = derivada_parcial(s, pot, s->ini[e], s->ini[e + 1], j);
             CARGA_FIN(omp_get_thread_num());
         }
+}
+
+void jac_omp_static(const Sistema *s, const double *pot, double *J)
+{
+    plan_jac(s, pot, J, omp_sched_static);
 }
 
 void jac_omp_dynamic(const Sistema *s, const double *pot, double *J)
 {
-    #pragma omp parallel for collapse(2) schedule(dynamic)
-    for (int e = 0; e < s->neq; e++)
-        for (int j = 0; j < s->n; j++) {
-            CARGA_INI();
-            JAC(e, j) = derivada_parcial(s, pot, s->ini[e], s->ini[e + 1], j);
-            CARGA_FIN(omp_get_thread_num());
-        }
+    plan_jac(s, pot, J, omp_sched_dynamic);
 }
 
 void jac_omp_guided(const Sistema *s, const double *pot, double *J)
 {
-    #pragma omp parallel for collapse(2) schedule(guided)
-    for (int e = 0; e < s->neq; e++)
-        for (int j = 0; j < s->n; j++) {
-            CARGA_INI();
-            JAC(e, j) = derivada_parcial(s, pot, s->ini[e], s->ini[e + 1], j);
-            CARGA_FIN(omp_get_thread_num());
-        }
+    plan_jac(s, pot, J, omp_sched_guided);
 }
 
 /* ----------------------- ANIDADO: ecuaciones x variables ---------- */
