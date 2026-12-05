@@ -1,0 +1,23 @@
+	Command being timed: "./pp grad -r 500 4000 -d 0.5 -s 1 -p 1,2,4,6,8,12 -R 5 -csv resultados/v1_20261205_1506/tiempos.csv -v"
+	User time (seconds): 611.63
+	System time (seconds): 9.54
+	Percent of CPU this job got: 339%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 3:02.71
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 10548
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 5
+	Minor (reclaiming a frame) page faults: 184139
+	Voluntary context switches: 226158
+	Involuntary context switches: 46630
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 48
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

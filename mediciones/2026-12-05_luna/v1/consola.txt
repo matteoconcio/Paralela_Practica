@@ -1,0 +1,37 @@
+== Midiendo v1 | hilos: 1,2,4,6,8,12 | resultados en resultados/v1_20261205_1506 ==
+   compilado (avisos: 0)
+   correccion: OK  -> grad f(1,2,3) = (8, 15, 8)
+   caso S (n=50, M=200) ... carga: 0.00, 0.00, 0.00
+   caso M (n=200, M=1000) ... carga: 6.30, 2.13, 0.76
+   caso L (n=500, M=4000) ... carga: 6.01, 2.71, 1.05
+
+== Resumen v1 ==
+Filas con FALLO de correccion: 0
+Mejor speedup de cada version (por caso):
+   n=200  omp_anidado   speedup  11.15  (12x1 hilos)
+   n=200  omp_basico    speedup  11.68  (12x1 hilos)
+   n=200  omp_collapse  speedup  11.39  (12x1 hilos)
+   n=200  omp_dynamic   speedup  11.72  (12x1 hilos)
+   n=200  omp_guided    speedup  11.73  (12x1 hilos)
+   n=200  omp_sections  speedup   2.01  (2x1 hilos)
+   n=200  omp_static    speedup  11.69  (12x1 hilos)
+   n=50   omp_anidado   speedup   3.34  (8x1 hilos)
+   n=50   omp_basico    speedup   6.66  (8x1 hilos)
+   n=50   omp_collapse  speedup   3.00  (4x1 hilos)
+   n=50   omp_dynamic   speedup   6.11  (8x1 hilos)
+   n=50   omp_guided    speedup   7.02  (12x1 hilos)
+   n=50   omp_sections  speedup   1.94  (12x1 hilos)
+   n=50   omp_static    speedup   8.59  (12x1 hilos)
+   n=500  omp_anidado   speedup  11.85  (12x1 hilos)
+   n=500  omp_basico    speedup  11.87  (12x1 hilos)
+   n=500  omp_collapse  speedup  11.77  (12x1 hilos)
+   n=500  omp_dynamic   speedup  11.93  (12x1 hilos)
+   n=500  omp_guided    speedup  11.94  (12x1 hilos)
+   n=500  omp_sections  speedup   2.01  (2x1 hilos)
+   n=500  omp_static    speedup  11.88  (12x1 hilos)
+Uso de recursos del programa (casos S/M/L completos y, desde v2, cada version):
+   L: tiempo 3:02.71 | CPU media 339% | memoria max 10548 KB
+   M: tiempo 1:04.09 | CPU media 421% | memoria max 3484 KB
+   S: tiempo 2:06.88 | CPU media 509% | memoria max 2744 KB
+
+Listo. Pasa el fichero resultados_v1_20261205_1506.tar.gz (o la carpeta resultados/v1_20261205_1506).
