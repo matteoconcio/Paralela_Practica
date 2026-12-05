@@ -13,6 +13,8 @@
                   omp_basico,omp_collapse,omp_sections,omp_static,
                   omp_dynamic,omp_guided,omp_anidado
                   (la secuencial se ejecuta siempre: es la referencia)
+     -ch 0        tamaño de bloque (chunk) de omp_static, omp_dynamic y
+                  omp_guided (0 = el de OpenMP por defecto)
      -R 5         repeticiones por medida (mediana)
      -it 0        llamadas por medida (0 = automático, ~0.3 s secuencial)
      -d 0.5       densidad de exponentes no nulos (aleatorio)
@@ -66,7 +68,7 @@ static void uso(void)
     fprintf(stderr,
         "Uso: ./pp grad (-f fichero | -r N M)      [opciones]\n"
         "     ./pp jac  (-f fichero | -r N NEQ K)  [opciones]\n"
-        "Opciones: -p 1,2,4,6,8,12  -V omp_basico,...  -R 5  -it 0  -d 0.5  -s 1\n"
+        "Opciones: -p 1,2,4,6,8,12  -V omp_basico,...  -ch 0  -R 5  -it 0  -d 0.5  -s 1\n"
         "          -csv res.csv  -v\n");
     exit(1);
 }
@@ -101,6 +103,7 @@ static Config leer_args(int argc, char **argv)
         else if (!strcmp(argv[a], "-s")   && a + 1 < argc) c.semilla  = (unsigned)atoi(argv[++a]);
         else if (!strcmp(argv[a], "-csv") && a + 1 < argc) c.csv      = argv[++a];
         else if (!strcmp(argv[a], "-V")   && a + 1 < argc) c.sel      = argv[++a];
+        else if (!strcmp(argv[a], "-ch")  && a + 1 < argc) g_chunk    = atoi(argv[++a]);
         else if (!strcmp(argv[a], "-v")) c.verbose = 1;
         else uso();
     }
@@ -315,7 +318,8 @@ int main(int argc, char **argv)
 
     double Ts = medir(f_seq, s, pot, out, iters, c.reps);
     printf("\nTiempos: mediana de %d repeticiones, %d calculos por medida\n", c.reps, iters);
-    printf("Tiempo secuencial: %.6f s\n\n", Ts);
+    printf("Tiempo secuencial: %.6f s\n", Ts);
+    printf("Chunk de static/dynamic/guided: %d%s\n\n", g_chunk, g_chunk ? "" : " (el de OpenMP por defecto)");
     printf("  %-13s %3s  %-5s  %10s  %8s  %7s  %10s  %6s  %8s\n",
            "version", "P", "ext x int", "T (s)", "Speedup", "Efic.", "Overhead", "Deseq", "Error");
 

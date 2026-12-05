@@ -25,6 +25,7 @@ make clean
 | --- | --- | --- |
 | `-p 1,2,4` | Lista de números de hilos | `1,2,4,6,8,12` |
 | `-V omp_basico,omp_anidado` | Versiones que se ejecutan (la secuencial siempre se ejecuta) | todas |
+| `-ch 4` | Tamaño de bloque (chunk) de `omp_static`, `omp_dynamic` y `omp_guided` (0 = el de OpenMP) | 0 |
 | `-R 5` | Repeticiones por medida (se toma la mediana) | 5 |
 | `-it 0` | Cálculos por medida (0 = automático, unos 0,3 s en secuencial) | 0 |
 | `-d 0.5` | Densidad de exponentes no nulos (modo aleatorio) | 0.5 |
@@ -104,3 +105,4 @@ hilos de cada versión.
 | --- | --- |
 | v1 | Código inicial: secuencial + 7 versiones OpenMP, gradiente y Jacobiano |
 | v2 | Infraestructura de medida: opción `-V`, hilos por defecto 1–12, carga de los hilos internos del anidado, script `medir_version.sh` y este README. El cálculo no cambia |
+| v3 | Mejor reparto del trabajo: anidado con una sola región interna por hilo externo (antes, una por variable), collapse con `reduction` sobre el array en lugar de `atomic`, y opción `-ch` para el chunk de la planificación (por defecto igual que v2) |
