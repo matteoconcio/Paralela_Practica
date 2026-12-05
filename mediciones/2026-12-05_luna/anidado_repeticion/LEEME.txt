@@ -1,0 +1,42 @@
+Repetición de la medida del paralelismo anidado (mejora B10)
+5 dic 2026, de 16:51 a 16:55, servidor luna (2 x Xeon E5-2603 v4, 12 núcleos)
+
+Código medido: v2 (main tras el PR #1), compilado con make (-O2 -fopenmp).
+
+Comando:
+  for r in 1 2 3; do
+    for c in "200 1000" "500 4000"; do
+      ./pp grad -r $c -d 0.5 -s 1 -p 12 -R 5 -V omp_anidado -csv anidado.csv > /dev/null
+    done
+  done
+
+Cada ejecución mide la referencia secuencial y los 6 repartos de 12 hilos
+(externo x interno), con la mediana de 5 repeticiones. anidado.csv tiene las
+3 ejecuciones seguidas (caso M = 200 variables y 1000 monomios; caso L = 500 y 4000).
+
+Speedup con 12 hilos:
+
+  Reparto   Caso M (3 ejecuciones)    Caso L (3 ejecuciones)    Variación L (máx/mín)
+  12 x 1    11,42  11,43  11,43       11,85  11,85  11,85       1,00
+   6 x 2     5,94   6,36   6,06        8,33   9,81   9,52       1,18
+   4 x 3     3,38   3,58   3,60        7,00   9,06   7,76       1,29
+   3 x 4     0,69   1,86   2,14        2,90   5,05   4,85       1,74
+   2 x 6     0,93   0,93   0,89        1,04   6,44   5,25       6,16
+   1 x 12    0,29   0,21   0,19        1,95   1,84   1,94       1,06
+
+Conclusiones:
+- La referencia secuencial casi no cambia (M: 0,2808 s; L: 0,9650-0,9651 s),
+  así que la máquina no estaba perturbada.
+- 12 x 1 es estable en los dos casos y 1 x 12 lo es en L (en M va de 0,19 a 0,29).
+- Los repartos intermedios saltan entre ejecuciones con el mismo código:
+  en L, 2 x 6 da 1,04, 6,44 y 5,25, y en M, 3 x 4 va de 0,69 a 2,14.
+- En L 2 x 6, la ejecución lenta es también la de mayor desequilibrio de carga
+  (1,385 frente a 1,007-1,081); en el resto no hay una relación clara.
+- Las diferencias del anidado entre v1 y v2 en la medición del mismo día
+  (2 x 6 en L: 1,02 frente a 6,32) son este mismo ruido, no un efecto de la v2.
+
+Hipótesis para las siguientes versiones: la colocación de los hilos internos
+entre los dos procesadores, que decide el sistema porque OMP_PROC_BIND no está
+fijado. Se comprobará con afinidad de hilos (B7) y con un anidado de una sola
+región paralela por cálculo (B5). Mientras tanto, el anidado se comparará entre
+versiones con la mediana de 3 ejecuciones.
