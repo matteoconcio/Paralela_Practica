@@ -15,29 +15,40 @@
                     exponentes  expo[t*n + 0 .. t*n + n-1]
    Exponente 0 = la variable no aparece; un monomio con todos los
    exponentes a 0 es el término independiente.
+
+   v4: la función se puede evaluar en P puntos. Se guardan seguidos:
+     punto p -> x[p*n + 0 .. p*n + n-1]       (el punto 0 es el de v3)
    ================================================================== */
 typedef struct {
     int     n;      /* número de variables              */
     int     neq;    /* número de ecuaciones             */
     int     M;      /* número total de monomios         */
     int     maxe;   /* exponente máximo presente        */
+    int     P;      /* número de puntos de evaluación   */
     int    *ini;    /* [neq+1] inicio de cada ecuación  */
     double *coef;   /* [M]                              */
     int    *expo;   /* [M*n]                            */
-    double *x;      /* [n] punto de evaluación          */
+    double *x;      /* [P*n] puntos de evaluación       */
 } Sistema;
 
 /* ---------------- creación / lectura / impresión ---------------- */
 Sistema *sistema_crear(int n, int neq, int M);
 Sistema *sistema_leer(const char *fichero);
 Sistema *sistema_aleatorio(int n, int neq, int k, double densidad, unsigned semilla);
+void     sistema_puntos(Sistema *s, int P);   /* deja P puntos (los nuevos, con rand) */
 void     sistema_liberar(Sistema *s);
 
 void imprimir_sistema(const Sistema *s);      /* la función de partida   */
 void imprimir_derivadas(const Sistema *s);    /* PASO 1 y PASO 2         */
 
 /* ---------------- tabla de potencias (sustituye a pow) ----------
-   pot[v*(maxe+1) + e] = x_v ^ e        (pot[v*(maxe+1) + 0] = 1)    */
+   pot[v*(maxe+1) + e] = x_v ^ e        (pot[v*(maxe+1) + 0] = 1)
+   v4: una tabla por punto, seguidas. La del punto p empieza en
+   pot + p * potencias_tam(s).                                       */
+static inline size_t potencias_tam(const Sistema *s)
+{
+    return (size_t)s->n * (s->maxe + 1);
+}
 double *potencias_crear(const Sistema *s);
 void    potencias_calcular(const Sistema *s, double *pot);
 
@@ -80,12 +91,19 @@ void carga_reset(void);
          if (_h < MAX_HILOS) { g_carga[_h].t += omp_get_wtime() - _tc; \
                                g_carga[_h].it++; } } } while (0)
 
-/* ---------------- versiones del GRADIENTE (gradiente.c) ---------- */
+/* ---------------- versiones del GRADIENTE (gradiente.c) ----------
+   Hay dos tipos de versión (v4):
+   - de UN punto: reciben la tabla de potencias y el gradiente de un
+     solo punto; main las llama una vez por punto (bucle secuencial).
+   - de PUNTOS (omp_puntos, omp_anidado_pv): reciben las P tablas y
+     los P gradientes seguidos (g[p*n + i]) y reparten ellas mismas el
+     bucle de puntos entre los hilos.                                 */
 typedef void (*Version)(const Sistema *s, const double *pot, double *out);
 
 extern int g_p_ext, g_p_int;   /* reparto de hilos del paralelismo anidado */
 extern int g_chunk;            /* -ch: bloque de static/dynamic/guided (0 = OpenMP) */
 
+/* de un punto */
 void grad_secuencial   (const Sistema *s, const double *pot, double *g);
 void grad_omp_basico   (const Sistema *s, const double *pot, double *g);
 void grad_omp_collapse (const Sistema *s, const double *pot, double *g);
@@ -94,6 +112,9 @@ void grad_omp_static   (const Sistema *s, const double *pot, double *g);
 void grad_omp_dynamic  (const Sistema *s, const double *pot, double *g);
 void grad_omp_guided   (const Sistema *s, const double *pot, double *g);
 void grad_omp_anidado  (const Sistema *s, const double *pot, double *g);
+/* de puntos (v4) */
+void grad_omp_puntos     (const Sistema *s, const double *pot, double *g);
+void grad_omp_anidado_pv (const Sistema *s, const double *pot, double *g);
 
 /* ---------------- versiones del JACOBIANO (jacobiano.c) ---------- */
 void jac_secuencial    (const Sistema *s, const double *pot, double *J);

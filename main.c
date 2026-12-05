@@ -5,13 +5,19 @@
    Uso:
      ./pp grad -f fichero.txt            gradiente de un polinomio leído
      ./pp grad -r N M                    polinomio aleatorio N vars, M monomios
+     ./pp grad -r N M -P 120             el mismo, evaluado en 120 puntos (v4)
      ./pp jac  -f fichero.txt            Jacobiano de un sistema leído
      ./pp jac  -r N NEQ K                sistema aleatorio: NEQ ecuaciones de K monomios
    Opciones:
      -p 1,2,4,6,8,12  lista de hilos             (por defecto 1,2,4,6,8,12)
+     -P 1         número de puntos donde se evalúa el gradiente (v4). El
+                  primero es el de siempre; los que falten se generan con
+                  la semilla. Con -f, sin -P, se usan los puntos del fichero
      -V lista     versiones a ejecutar, separadas por comas (por defecto todas):
                   omp_basico,omp_collapse,omp_sections,omp_static,
-                  omp_dynamic,omp_guided,omp_anidado
+                  omp_dynamic,omp_guided,omp_anidado,
+                  omp_puntos,omp_anidado_pv (estas dos, solo con P > 1
+                  o si se piden en -V)
                   (la secuencial se ejecuta siempre: es la referencia)
      -ch 0        tamaño de bloque (chunk) de omp_static, omp_dynamic y
                   omp_guided (0 = el de OpenMP por defecto)
@@ -30,25 +36,40 @@
 #define TOL 1e-9
 #define PRESUPUESTO 2.0   /* segundos máximos por medida (versiones muy lentas) */
 
-typedef struct { const char *nombre; Version f; } Entrada;
+/* puntos = 0: versión de UN punto (main la llama una vez por punto)
+   puntos = 1: versión de PUNTOS (recibe los P puntos de una vez)    */
+typedef struct { const char *nombre; Version f; int puntos; } Entrada;
+
+static const Entrada SEQ_GRAD = {"secuencial", grad_secuencial, 0};
+static const Entrada SEQ_JAC  = {"secuencial", jac_secuencial,  0};
 
 static const Entrada VERS_GRAD[] = {
-    {"omp_basico",   grad_omp_basico},
-    {"omp_collapse", grad_omp_collapse},
-    {"omp_sections", grad_omp_sections},
-    {"omp_static",   grad_omp_static},
-    {"omp_dynamic",  grad_omp_dynamic},
-    {"omp_guided",   grad_omp_guided},
+    {"omp_basico",   grad_omp_basico,   0},
+    {"omp_collapse", grad_omp_collapse, 0},
+    {"omp_sections", grad_omp_sections, 0},
+    {"omp_static",   grad_omp_static,   0},
+    {"omp_dynamic",  grad_omp_dynamic,  0},
+    {"omp_guided",   grad_omp_guided,   0},
+    {"omp_puntos",   grad_omp_puntos,   1},     /* v4 */
 };
 static const Entrada VERS_JAC[] = {
-    {"omp_basico",   jac_omp_basico},
-    {"omp_collapse", jac_omp_collapse},
-    {"omp_sections", jac_omp_sections},
-    {"omp_static",   jac_omp_static},
-    {"omp_dynamic",  jac_omp_dynamic},
-    {"omp_guided",   jac_omp_guided},
+    {"omp_basico",   jac_omp_basico,   0},
+    {"omp_collapse", jac_omp_collapse, 0},
+    {"omp_sections", jac_omp_sections, 0},
+    {"omp_static",   jac_omp_static,   0},
+    {"omp_dynamic",  jac_omp_dynamic,  0},
+    {"omp_guided",   jac_omp_guided,   0},
 };
-#define NVERS 6
+/* Estudio de paralelismo anidado: externo x interno */
+typedef struct { Entrada e; const char *ext, *in; } Anidado;
+static const Anidado ANI_GRAD[] = {
+    {{"omp_anidado",    grad_omp_anidado,    0}, "variables", "monomios"},
+    {{"omp_anidado_pv", grad_omp_anidado_pv, 1}, "puntos",    "variables"},   /* v4 */
+};
+static const Anidado ANI_JAC[] = {
+    {{"omp_anidado",    jac_omp_anidado,     0}, "ecuaciones", "variables"},
+};
+#define LEN(v) ((int)(sizeof(v) / sizeof((v)[0])))
 
 typedef struct {
     int jac;                 /* 0 = gradiente, 1 = Jacobiano */
@@ -57,6 +78,7 @@ typedef struct {
     double densidad;
     unsigned semilla;
     int hilos[32], nh;
+    int P, P_dado;           /* -P: puntos de evaluación (v4)  */
     int reps, iters, verbose;
     const char *csv;
     const char *sel;         /* -V: versiones elegidas (NULL = todas) */
@@ -68,7 +90,7 @@ static void uso(void)
     fprintf(stderr,
         "Uso: ./pp grad (-f fichero | -r N M)      [opciones]\n"
         "     ./pp jac  (-f fichero | -r N NEQ K)  [opciones]\n"
-        "Opciones: -p 1,2,4,6,8,12  -V omp_basico,...  -ch 0  -R 5  -it 0  -d 0.5  -s 1\n"
+        "Opciones: -p 1,2,4,6,8,12  -P 1  -V omp_basico,...  -ch 0  -R 5  -it 0  -d 0.5  -s 1\n"
         "          -csv res.csv  -v\n");
     exit(1);
 }
@@ -76,7 +98,7 @@ static void uso(void)
 static Config leer_args(int argc, char **argv)
 {
     Config c = {0};
-    c.densidad = 0.5; c.semilla = 1; c.reps = 5; c.iters = 0;
+    c.densidad = 0.5; c.semilla = 1; c.reps = 5; c.iters = 0; c.P = 1;
     int def[] = {1, 2, 4, 6, 8, 12}; c.nh = 6; memcpy(c.hilos, def, sizeof def);
 
     if (argc < 3) uso();
@@ -104,18 +126,24 @@ static Config leer_args(int argc, char **argv)
         else if (!strcmp(argv[a], "-csv") && a + 1 < argc) c.csv      = argv[++a];
         else if (!strcmp(argv[a], "-V")   && a + 1 < argc) c.sel      = argv[++a];
         else if (!strcmp(argv[a], "-ch")  && a + 1 < argc) g_chunk    = atoi(argv[++a]);
+        else if (!strcmp(argv[a], "-P")   && a + 1 < argc) { c.P = atoi(argv[++a]); c.P_dado = 1; }
         else if (!strcmp(argv[a], "-v")) c.verbose = 1;
         else uso();
     }
     if (!c.fichero && c.n <= 0) uso();
+    if (c.P < 1) { fprintf(stderr, "-P debe ser >= 1\n"); uso(); }
+    if (c.jac && c.P > 1) {
+        fprintf(stderr, "El modo jac evalua un solo punto (-P 1).\n"); exit(1);
+    }
     if (c.sel && strcmp(c.sel, "all")) {               /* nombres válidos en -V */
         static const char *ok[] = {"omp_basico", "omp_collapse", "omp_sections", "omp_static",
-                                   "omp_dynamic", "omp_guided", "omp_anidado"};
+                                   "omp_dynamic", "omp_guided", "omp_anidado",
+                                   "omp_puntos", "omp_anidado_pv"};
         char copia[256];
         snprintf(copia, sizeof copia, "%s", c.sel);
         for (char *t = strtok(copia, ","); t; t = strtok(NULL, ",")) {
             int valido = 0;
-            for (int k = 0; k < 7; k++) if (!strcmp(t, ok[k])) valido = 1;
+            for (int k = 0; k < LEN(ok); k++) if (!strcmp(t, ok[k])) valido = 1;
             if (!valido) { fprintf(stderr, "Version desconocida en -V: %s\n", t); uso(); }
         }
     }
@@ -136,7 +164,31 @@ static int seleccionada(const Config *c, const char *nombre)
     return 0;
 }
 
+/* ¿Se ejecuta esta versión? Las de PUNTOS solo tienen sentido con
+   P > 1 (con un punto trabajaría un solo hilo externo): con P = 1 se
+   saltan, salvo que se pidan por su nombre en -V. Así, sin -P, la
+   salida es la misma que en la v3.                                 */
+static int ejecutar(const Config *c, const Entrada *e, int P)
+{
+    if (!seleccionada(c, e->nombre)) return 0;
+    if (!e->puntos || P > 1) return 1;
+    return c->sel && strcmp(c->sel, "all");          /* nombrada en -V */
+}
+
 /* ------------------------- MEDICIÓN ------------------------------- */
+/* v4: un cálculo = gradiente en los P puntos. Las versiones de un
+   punto se llaman una vez por punto (este bucle es secuencial); las
+   de puntos reciben todo y reparten ellas el bucle de puntos.
+   'paso' = tamaño del resultado de un punto (n, o n*neq en jac).    */
+static void evaluar(const Entrada *e, const Sistema *s, const double *pot,
+                    double *out, int paso)
+{
+    if (e->puntos) { e->f(s, pot, out); return; }
+    const size_t T = potencias_tam(s);
+    for (int p = 0; p < s->P; p++)
+        e->f(s, pot + (size_t)p * T, out + (size_t)p * paso);
+}
+
 static int cmp_double(const void *a, const void *b)
 {
     double x = *(const double *)a, y = *(const double *)b;
@@ -144,16 +196,16 @@ static int cmp_double(const void *a, const void *b)
 }
 
 /* Mediana de 'reps' medidas; cada medida = 'iters' cálculos completos
-   (potencias del punto + derivadas). Tiempos con omp_get_wtime().   */
-static double medir(Version f, const Sistema *s, double *pot, double *out,
-                    int iters, int reps)
+   (potencias de los puntos + derivadas). Tiempos con omp_get_wtime(). */
+static double medir(const Entrada *f, const Sistema *s, double *pot, double *out,
+                    int paso, int iters, int reps)
 {
     double t[64];
     if (reps > 64) reps = 64;
 
     /* calentamiento + coste aproximado de una llamada */
     double tc = omp_get_wtime();
-    potencias_calcular(s, pot); f(s, pot, out);
+    potencias_calcular(s, pot); evaluar(f, s, pot, out, paso);
     tc = omp_get_wtime() - tc;
 
     /* Si la versión es muy lenta (p. ej. anidado con muchos hilos internos),
@@ -170,7 +222,7 @@ static double medir(Version f, const Sistema *s, double *pot, double *out,
         double t0 = omp_get_wtime();
         for (int it = 0; it < it_ef; it++) {
             potencias_calcular(s, pot);
-            f(s, pot, out);
+            evaluar(f, s, pot, out, paso);
         }
         t[r] = omp_get_wtime() - t0;
     }
@@ -180,14 +232,14 @@ static double medir(Version f, const Sistema *s, double *pot, double *out,
 
 /* Pasada APARTE para medir la carga (tiempo de cómputo por hilo).
    Devuelve el desequilibrio = tiempo máx. / tiempo medio (1 = perfecto). */
-static double medir_carga(Version f, const Sistema *s, double *pot, double *out,
-                          int iters, int nhilos, int verbose)
+static double medir_carga(const Entrada *f, const Sistema *s, double *pot, double *out,
+                          int paso, int iters, int nhilos, int verbose)
 {
     if (nhilos > MAX_HILOS) nhilos = MAX_HILOS;
     carga_reset(); g_medir = 1;
     double t0 = omp_get_wtime();
     for (int it = 0; it < iters; it++) {
-        potencias_calcular(s, pot); f(s, pot, out);
+        potencias_calcular(s, pot); evaluar(f, s, pot, out, paso);
         if (omp_get_wtime() - t0 > PRESUPUESTO) break;    /* basta con una muestra */
     }
     g_medir = 0;
@@ -216,7 +268,7 @@ static FILE *abrir_csv(const char *ruta)
     fseek(f, 0, SEEK_END);
     if (ftell(f) == 0)
         fprintf(f, "problema,n,ecuaciones,monomios,densidad,version,hilos,p_ext,p_int,"
-                   "tiempo,speedup,eficiencia,overhead,desequilibrio,error\n");
+                   "tiempo,speedup,eficiencia,overhead,desequilibrio,error,puntos\n");
     return f;
 }
 
@@ -227,27 +279,43 @@ static void fila(FILE *csv, const Config *c, const Sistema *s, const char *ver,
     double sp  = Tp > 0.0 ? Ts / Tp : 0.0;
     double ef  = sp / p;
     double ovh = p * Tp - Ts;                  /* T_o = p·T_p - T_s */
-    printf("  %-13s %3d  %2dx%-2d  %10.6f  %8.3f  %7.3f  %10.6f  %6.2f  %8.1e %s\n",
+    printf("  %-14s %3d  %2dx%-2d  %10.6f  %8.3f  %7.3f  %10.6f  %6.2f  %8.1e %s\n",
            ver, p, p_ext, p_int, Tp, sp, ef, ovh, deseq, err, err < TOL ? "OK" : "FALLO");
     if (csv)
-        fprintf(csv, "%s,%d,%d,%d,%.2f,%s,%d,%d,%d,%.6f,%.4f,%.4f,%.6f,%.3f,%.2e\n",
+        fprintf(csv, "%s,%d,%d,%d,%.2f,%s,%d,%d,%d,%.6f,%.4f,%.4f,%.6f,%.3f,%.2e,%d\n",
                 c->jac ? "jacobiano" : "gradiente", s->n, s->neq, s->M,
                 c->fichero ? -1.0 : c->densidad, ver, p, p_ext, p_int,
-                Tp, sp, ef, ovh, deseq, err);
+                Tp, sp, ef, ovh, deseq, err, s->P);
+}
+
+static void imprimir_vector(const double *v, int n)   /* (a, b, c, ...) */
+{
+    int mv = n < 10 ? n : 10;
+    printf("(");
+    for (int i = 0; i < mv; i++) printf("%g%s", v[i], i < mv - 1 ? ", " : "");
+    printf("%s)", n > mv ? ", ..." : "");
 }
 
 static void imprimir_resultado(const Sistema *s, const double *r, int jac)
 {
-    printf("\nPASO 3. Evaluacion en el punto (");
     int mv = s->n < 10 ? s->n : 10;
-    for (int v = 0; v < mv; v++) printf("%g%s", s->x[v], v < mv - 1 ? ", " : "");
-    printf("%s)\n", s->n > mv ? ", ..." : "");
-
     if (!jac) {
-        printf("  grad f = (");
-        for (int i = 0; i < mv; i++) printf("%g%s", r[i], i < mv - 1 ? ", " : "");
-        printf("%s)\n", s->n > mv ? ", ..." : "");
+        /* v4: se muestran como mucho los 3 primeros puntos */
+        int mp = s->P < 3 ? s->P : 3;
+        if (s->P == 1) printf("\nPASO 3. Evaluacion en el punto ");
+        else           printf("\nPASO 3. Evaluacion en %d puntos (se muestran %d)\n", s->P, mp);
+        for (int p = 0; p < mp; p++) {
+            if (s->P > 1) printf("  punto %d ", p + 1);
+            imprimir_vector(s->x + (size_t)p * s->n, s->n);
+            printf("\n  grad f = ");
+            imprimir_vector(r + (size_t)p * s->n, s->n);
+            printf("\n");
+        }
+        if (s->P > mp) printf("  ...\n");
     } else {
+        printf("\nPASO 3. Evaluacion en el punto ");
+        imprimir_vector(s->x, s->n);
+        printf("\n");
         int me = s->neq < 5 ? s->neq : 5;
         for (int e = 0; e < me; e++) {
             printf("  [ ");
@@ -273,14 +341,26 @@ int main(int argc, char **argv)
         return 1;
     }
 
+    /* ---------- v4: puntos de evaluación ----------
+       Aleatoria: el punto 0 sale de sistema_aleatorio() y los demás
+       siguen la misma secuencia de rand(). Fichero: sus puntos; si -P
+       pide más, los que faltan se generan con la semilla.            */
+    if (c.jac)           sistema_puntos(s, 1);
+    else if (!c.fichero) sistema_puntos(s, c.P);
+    else if (c.P_dado) { srand(c.semilla); sistema_puntos(s, c.P); }
+
     const Entrada *vers = c.jac ? VERS_JAC : VERS_GRAD;
-    Version f_seq = c.jac ? jac_secuencial  : grad_secuencial;
-    Version f_ani = c.jac ? jac_omp_anidado : grad_omp_anidado;
-    int len = c.jac ? s->n * s->neq : s->n;
+    const int nvers     = c.jac ? LEN(VERS_JAC) : LEN(VERS_GRAD);
+    const Anidado *ani  = c.jac ? ANI_JAC : ANI_GRAD;
+    const int nani      = c.jac ? LEN(ANI_JAC) : LEN(ANI_GRAD);
+    const Entrada *seq  = c.jac ? &SEQ_JAC : &SEQ_GRAD;
+    const int paso = c.jac ? s->n * s->neq : s->n;   /* resultado de un punto */
+    const int len  = paso * s->P;                    /* resultado completo    */
 
     printf("==============================================================\n");
     printf(" %s | n = %d variables, %d ecuacion(es), %d monomios en total\n",
            c.jac ? "JACOBIANO" : "GRADIENTE", s->n, s->neq, s->M);
+    if (s->P > 1) printf(" Puntos de evaluacion: %d\n", s->P);
     printf(" Entorno: %d procesadores logicos, %d hilos maximos\n",
        omp_get_num_procs(), omp_get_max_threads());
     printf("==============================================================\n");
@@ -299,14 +379,14 @@ int main(int argc, char **argv)
     if (!ref || !out) { fprintf(stderr, "Sin memoria\n"); return 1; }
 
     potencias_calcular(s, pot);
-    f_seq(s, pot, ref);
+    evaluar(seq, s, pot, ref, paso);
     imprimir_resultado(s, ref, c.jac);
 
     /* ---------- calibrar iteraciones ---------- */
     int iters = c.iters;
     if (iters <= 0) {
         double t0 = omp_get_wtime();
-        f_seq(s, pot, out);
+        evaluar(seq, s, pot, out, paso);
         double t1 = omp_get_wtime() - t0;
         iters = t1 > 0 ? (int)(0.3 / t1) : 1000;
         if (iters < 1) iters = 1;
@@ -316,11 +396,11 @@ int main(int argc, char **argv)
     omp_set_dynamic(0);
     omp_set_max_active_levels(1);
 
-    double Ts = medir(f_seq, s, pot, out, iters, c.reps);
+    double Ts = medir(seq, s, pot, out, paso, iters, c.reps);
     printf("\nTiempos: mediana de %d repeticiones, %d calculos por medida\n", c.reps, iters);
     printf("Tiempo secuencial: %.6f s\n", Ts);
     printf("Chunk de static/dynamic/guided: %d%s\n\n", g_chunk, g_chunk ? "" : " (el de OpenMP por defecto)");
-    printf("  %-13s %3s  %-5s  %10s  %8s  %7s  %10s  %6s  %8s\n",
+    printf("  %-14s %3s  %-5s  %10s  %8s  %7s  %10s  %6s  %8s\n",
            "version", "P", "ext x int", "T (s)", "Speedup", "Efic.", "Overhead", "Deseq", "Error");
 
     FILE *csv = abrir_csv(c.csv);
@@ -328,45 +408,49 @@ int main(int argc, char **argv)
     printf("\n");
 
     /* ---------- versiones OpenMP x número de hilos ---------- */
-    for (int v = 0; v < NVERS; v++) {
-        if (!seleccionada(&c, vers[v].nombre)) continue;
+    for (int v = 0; v < nvers; v++) {
+        if (!ejecutar(&c, &vers[v], s->P)) continue;
         for (int h = 0; h < c.nh; h++) {
             int p = c.hilos[h];
             omp_set_num_threads(p);
 
-            double Tp = medir(vers[v].f, s, pot, out, iters, c.reps);
+            double Tp = medir(&vers[v], s, pot, out, paso, iters, c.reps);
             potencias_calcular(s, pot);
-            vers[v].f(s, pot, out);
+            evaluar(&vers[v], s, pot, out, paso);
             double err = error_rel_max(ref, out, len);
-            double des = medir_carga(vers[v].f, s, pot, out, iters, p, c.verbose);
+            double des = medir_carga(&vers[v], s, pot, out, paso, iters, p, c.verbose);
             fila(csv, &c, s, vers[v].nombre, p, 1, Ts, Tp, des, err);
         }
         printf("\n");
     }
 
-    /* ---------- estudio de paralelismo anidado: p = p_ext x p_int ---------- */
-    if (seleccionada(&c, "omp_anidado")) {
-    printf("  Paralelismo anidado (externo: %s, interno: %s)\n",
-           c.jac ? "ecuaciones" : "variables", c.jac ? "variables" : "monomios");
+    /* ---------- estudio de paralelismo anidado: p = p_ext x p_int ----------
+       v4: dos anidados en el gradiente, variables x monomios (v3) y
+       puntos x variables (solo con P > 1, como omp_puntos).           */
     omp_set_max_active_levels(2);
-    for (int h = 0; h < c.nh; h++) {
-        int p = c.hilos[h];
-        for (int pe = p; pe >= 1; pe--) {
-            if (p % pe) continue;
-            g_p_ext = pe; g_p_int = p / pe;
+    for (int k = 0; k < nani; k++) {
+        const Entrada *fa = &ani[k].e;
+        if (!ejecutar(&c, fa, s->P)) continue;
+        printf("  Paralelismo anidado %s (externo: %s, interno: %s)\n",
+               fa->nombre, ani[k].ext, ani[k].in);
+        for (int h = 0; h < c.nh; h++) {
+            int p = c.hilos[h];
+            for (int pe = p; pe >= 1; pe--) {
+                if (p % pe) continue;
+                g_p_ext = pe; g_p_int = p / pe;
 
-            double Tp = medir(f_ani, s, pot, out, iters, c.reps);
-            potencias_calcular(s, pot);
-            f_ani(s, pot, out);
-            double err = error_rel_max(ref, out, len);
-            /* v2: la carga se mide en TODOS los hilos (externos x internos) */
-            double des = medir_carga(f_ani, s, pot, out, iters, g_p_ext * g_p_int, c.verbose);
-            fila(csv, &c, s, "omp_anidado", g_p_ext, g_p_int, Ts, Tp, des, err);
+                double Tp = medir(fa, s, pot, out, paso, iters, c.reps);
+                potencias_calcular(s, pot);
+                evaluar(fa, s, pot, out, paso);
+                double err = error_rel_max(ref, out, len);
+                /* v2: la carga se mide en TODOS los hilos (externos x internos) */
+                double des = medir_carga(fa, s, pot, out, paso, iters, g_p_ext * g_p_int, c.verbose);
+                fila(csv, &c, s, fa->nombre, g_p_ext, g_p_int, Ts, Tp, des, err);
+            }
+            printf("\n");
         }
-        printf("\n");
     }
     omp_set_max_active_levels(1);
-    }
 
     if (csv) { fclose(csv); printf("Resultados anadidos a %s\n", c.csv); }
     free(ref); free(out); free(pot);
