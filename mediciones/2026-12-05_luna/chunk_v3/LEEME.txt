@@ -1,0 +1,32 @@
+Tamaño de bloque de la planificación en la v3 (mejora B8)
+5 dic 2026, de 16:55 a 16:56 (hora del servidor, UTC), servidor luna
+(2 x Xeon E5-2603 v4, 12 núcleos)
+
+Código medido: v3 (main tras el PR #4), compilado con make (-O2 -fopenmp).
+
+Comando:
+  for ch in 0 4; do
+    for c in "200 1000" "500 4000"; do
+      ./pp grad -r $c -d 0.5 -s 1 -p 6,12 -R 5 -ch $ch -V omp_static,omp_dynamic,omp_guided -csv chunk_$ch.csv > /dev/null
+    done
+  done
+
+-ch 0 usa el tamaño de bloque por defecto de OpenMP (igual que la v2).
+
+Speedup con 12 hilos:
+
+  Versión       M -ch 0   M -ch 4   L -ch 0   L -ch 4
+  omp_static     11,66      9,97     11,89     11,38
+  omp_dynamic    11,70     10,09     11,93     11,39
+  omp_guided     11,72     11,10     11,93     11,67
+
+Conclusiones:
+- -ch 4 empeora las tres planificaciones: con 12 hilos pierden del 2 % al
+  15 %; con 6 hilos, del 0,5 % al 5,6 %. Se deja -ch 0.
+- En static la causa es el reparto de variables. En M hay 200 variables:
+  con bloques de 4 salen 50 bloques para 12 hilos, así que dos hilos hacen
+  5 bloques (20 variables) y el resto 4, frente a una media de 16,7. El
+  desequilibrio previsto es 1,20 y el medido 1,20 (1,03 con -ch 0). En L
+  son 125 bloques: previsto 1,056, medido 1,057.
+- dynamic pierde casi lo mismo, pero su desequilibrio medido solo sube de
+  1,01 a 1,03: queda por explicar.

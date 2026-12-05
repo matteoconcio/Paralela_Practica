@@ -1,0 +1,27 @@
+Comparación de la v2 y la v3 con la batería completa
+5 dic 2026, de 16:34 a 16:45 (hora del servidor, UTC), servidor luna
+(2 x Xeon E5-2603 v4, 12 núcleos)
+
+Código medido: v2 (ecf1d2a) y v3 (676005e, main tras el PR #4), sacados con
+git archive y compilados con make (-O2 -fopenmp).
+
+Comando (desde la carpeta con v2/ y v3/):
+  nohup herramientas/comparar_versiones.sh v2 v3 > medida.log 2>&1 &
+
+Contenido:
+  resumen.txt   resumen de las dos versiones (speedup por hilos y recursos)
+  v2/, v3/      resultados completos de medir_version.sh; consola.txt es
+                la salida por pantalla de cada versión
+
+Resultados principales (speedup con 12 hilos, una ejecución):
+- 0 de 171 resultados con error > 1e-9 en cada versión (máximo 4,0e-15).
+  Secuencial de L: 0,965 s en las dos.
+- Sin contar el anidado, 34 de 36 configuraciones de M y 35 de 36 de L
+  quedan dentro del ±5 %.
+- Collapse (B4): del 1 % al 4 % más en M y L con cualquier número de hilos
+  (M con 12 hilos: 11,38 -> 11,73; L: 11,76 -> 11,90).
+- Anidado (B5): en L, 1 x 12 pasa de 1,84 a 8,40 y 2 x 6 de 1,04 a 8,68.
+  Las medianas de 3 ejecuciones están en ../anidado_v3/.
+- omp_static en L con 12 hilos da 8,03 en la v3 (11,89 en la v2). Es un
+  valor atípico: su código no cambió y en ../chunk_v3/, con -ch 0, dio 11,89.
+- El caso S sigue con demasiado ruido para comparar versiones.

@@ -98,6 +98,9 @@ hilos de cada versión.
 | --- | --- | --- | --- |
 | 5 dic 2026 | v1 y v2 | Speedup de 11,9 con 12 hilos en el caso L (eficiencia 0,99). v2 rinde igual que v1: 36 de 36 configuraciones del caso L dentro del ±5 % | `mediciones/2026-12-05_luna/` |
 | 5 dic 2026 | v2, solo anidado (3 ejecuciones) | Los repartos intermedios del anidado son inestables (2 × 6 en L: 1,04 · 6,44 · 5,25); 12 × 1 es estable. Las diferencias del anidado entre v1 y v2 eran ruido | `mediciones/2026-12-05_luna/anidado_repeticion/` |
+| 5 dic 2026 | v2 y v3 | Mismos resultados (0 errores) y misma escalabilidad en las versiones de un nivel; collapse sube del 1 % al 4 % en M y L | `mediciones/2026-12-05_luna/v2_v3/` |
+| 5 dic 2026 | v3, solo anidado (3 ejecuciones, con y sin afinidad) | Los repartos intermedios suben a 10–10,5 en L (v2: 4,9–9,5). Con `OMP_PROC_BIND=spread,close` son estables; con `close` los equipos internos se solapan y bajan a 4–6 | `mediciones/2026-12-05_luna/anidado_v3/` |
+| 5 dic 2026 | v3, chunk (`-ch 0` y `-ch 4`) | Un chunk de 4 empeora static, dynamic y guided (del 2 % al 15 % con 12 hilos): se deja el valor por defecto | `mediciones/2026-12-05_luna/chunk_v3/` |
 
 ## Versiones
 
