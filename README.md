@@ -66,6 +66,37 @@ Lanza siempre la misma batería (casos S, M y L con 1 a 12 hilos), mide el uso
 de CPU y memoria y lo guarda en `resultados/<version>_<fecha>/` y en un
 `.tar.gz`. No cambies los casos entre versiones: dejarían de ser comparables.
 
+### Comparar dos versiones seguidas
+
+```bash
+mkdir -p ../comparacion/v1 ../comparacion/v2
+git archive bb49af3 | tar -x -C ../comparacion/v1     # código de v1
+git archive main    | tar -x -C ../comparacion/v2     # código actual
+cd ../comparacion
+<ruta del repo>/herramientas/comparar_versiones.sh v1 v2
+```
+
+Mide las dos carpetas con el mismo `medir_version.sh`, una detrás de otra, y
+deja `resultados_comparacion.tar.gz` y un `resumen.txt` con el speedup por
+hilos de cada versión.
+
+## Estructura del repositorio
+
+| Ruta | Contenido |
+| --- | --- |
+| `main.c`, `sistema.c/.h`, `gradiente.c`, `jacobiano.c`, `Makefile` | Código principal (`./pp`) |
+| `ejemplo.txt`, `sistema_ejemplo.txt` | Ejemplos del enunciado |
+| `medir_version.sh` | Batería de medida de una versión |
+| `herramientas/comparar_versiones.sh` | Mide dos versiones seguidas y resume la comparación |
+| `mediciones/<fecha>_luna/` | Resultados guardados de cada medición en el servidor |
+| `prototipos/` | Primera implementación (evaluación en varios puntos), guardada como referencia; ver su README |
+
+## Mediciones
+
+| Fecha | Versiones | Resultado principal | Carpeta |
+| --- | --- | --- | --- |
+| 5 dic 2026 | v1 y v2 | Speedup de 11,9 con 12 hilos en el caso L (eficiencia 0,99). v2 rinde igual que v1: 36 de 36 configuraciones del caso L dentro del ±5 % | `mediciones/2026-12-05_luna/` |
+
 ## Versiones
 
 | Versión | Cambios |
