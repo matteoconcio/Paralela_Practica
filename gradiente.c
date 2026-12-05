@@ -32,23 +32,25 @@ void grad_omp_basico(const Sistema *s, const double *pot, double *g)
 
 /* ----------------------- COLLAPSE(2): variables x monomios -------- */
 /* Espacio de n*m iteraciones. Varias iteraciones acumulan sobre el
-   mismo g[i] -> hace falta atomic.                                  */
+   mismo g[i].
+   v3: en lugar de un atomic en cada suma, reduction sobre el array:
+   cada hilo suma en su propia copia de g y OpenMP las combina al
+   cerrar la región. La carga se mide una vez por hilo ("nowait"
+   para que apunte su cálculo antes de esperar a los demás).        */
 void grad_omp_collapse(const Sistema *s, const double *pot, double *g)
 {
-    const int a = s->ini[0], b = s->ini[1];
-    for (int i = 0; i < s->n; i++) g[i] = 0.0;
+    const int a = s->ini[0], b = s->ini[1], n = s->n;
+    for (int i = 0; i < n; i++) g[i] = 0.0;
 
-    #pragma omp parallel for collapse(2)
-    for (int i = 0; i < s->n; i++)
-        for (int t = a; t < b; t++) {
-            CARGA_INI();
-            double d = derivada_parcial(s, pot, t, t + 1, i);
-            if (d != 0.0) {
-                #pragma omp atomic
-                g[i] += d;
-            }
-            CARGA_FIN(omp_get_thread_num());
-        }
+    #pragma omp parallel reduction(+: g[:n])
+    {
+        CARGA_INI();
+        #pragma omp for collapse(2) nowait
+        for (int i = 0; i < n; i++)
+            for (int t = a; t < b; t++)
+                g[i] += derivada_parcial(s, pot, t, t + 1, i);
+        CARGA_FIN(omp_get_thread_num());
+    }
 }
 
 /* ----------------------- SECTIONS: dos mitades -------------------- */
