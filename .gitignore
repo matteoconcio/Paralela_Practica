@@ -1,8 +1,12 @@
-# Ejecutable y objetos
+# Ejecutables y objetos
 pp
 *.o
+prototipos/gradiente
 
-# Resultados de medir_version.sh
+# Salidas temporales de los scripts de medida
 resultados/
 resultados_*.tar.gz
+info_servidor.txt
 *.csv
+# ...salvo las mediciones guardadas a propósito
+!mediciones/**/*.csv

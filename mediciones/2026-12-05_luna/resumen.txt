@@ -1,0 +1,110 @@
+RESULTADOS v1 vs v2 - Sat Dec  5 15:19:08 UTC 2026 - luna - duracion 12 min
+==================== v1 ====================
+correccion: OK  -> grad f(1,2,3) = (8, 15, 8)
+Filas con FALLO de correccion: 0
+  caso S inicio:  15:06:56 carga: 0.00, 0.00, 0.00
+  caso S fin:     15:09:02 carga: 6.30, 2.13, 0.76
+  caso M inicio:  15:09:02 carga: 6.30, 2.13, 0.76
+  caso M fin:     15:10:07 carga: 6.01, 2.71, 1.05
+  caso L inicio:  15:10:07 carga: 6.01, 2.71, 1.05
+  caso L fin:     15:13:09 carga: 5.02, 3.27, 1.54
+
+Caso n=50 M=200 | T secuencial = 0.211312 s | speedup por hilos:
+  version            1      2      4      6      8     12
+  omp_basico      1.00   1.95   3.72   5.23   6.66   6.55
+  omp_collapse    0.86   1.67   3.00   1.86   1.53   1.41
+  omp_sections    1.00   1.92   1.85   1.94   1.93   1.94
+  omp_static      1.00   1.95   3.69   4.84   6.18   8.59
+  omp_dynamic     1.00   1.86   3.63   5.04   6.11   1.99
+  omp_guided      1.00   1.89   3.63   4.38   6.10   7.02
+  anidado con 12 hilos (ext x int = speedup): 12x1=2.61 6x2=0.47 4x3=0.15 3x4=0.11 2x6=0.02 1x12=0.02
+  desequilibrio maximo (versiones de 1 nivel): 2.26
+
+Caso n=200 M=1000 | T secuencial = 0.281118 s | speedup por hilos:
+  version            1      2      4      6      8     12
+  omp_basico      1.01   2.01   4.01   5.88   8.00  11.68
+  omp_collapse    0.96   1.92   3.83   5.69   7.64  11.39
+  omp_sections    1.01   2.01   1.98   2.00   2.00   2.00
+  omp_static      1.01   2.00   4.01   5.88   7.99  11.69
+  omp_dynamic     1.01   2.00   4.00   5.92   7.99  11.72
+  omp_guided      1.00   2.00   3.99   5.90   7.96  11.73
+  anidado con 12 hilos (ext x int = speedup): 12x1=11.15 6x2=4.26 4x3=2.23 3x4=0.63 2x6=0.11 1x12=0.38
+  desequilibrio maximo (versiones de 1 nivel): 6.05
+
+Caso n=500 M=4000 | T secuencial = 0.964845 s | speedup por hilos:
+  version            1      2      4      6      8     12
+  omp_basico      1.00   2.00   4.01   5.98   7.96  11.87
+  omp_collapse    0.98   1.96   3.92   5.89   7.83  11.77
+  omp_sections    1.00   2.01   2.00   2.00   2.00   1.99
+  omp_static      1.00   2.00   4.01   5.98   7.95  11.88
+  omp_dynamic     1.00   2.01   4.01   5.99   7.96  11.93
+  omp_guided      1.00   2.00   4.01   5.99   7.97  11.94
+  anidado con 12 hilos (ext x int = speedup): 12x1=11.85 6x2=8.18 4x3=5.33 3x4=3.31 2x6=1.02 1x12=2.03
+  desequilibrio maximo (versiones de 1 nivel): 6.01
+
+Filas con error > 1e-9: 0
+
+Uso de recursos del programa (casos S/M/L completos y, desde v2, cada version):
+   L: tiempo 3:02.71 | CPU media 339% | memoria max 10548 KB
+   M: tiempo 1:04.09 | CPU media 421% | memoria max 3484 KB
+   S: tiempo 2:06.88 | CPU media 509% | memoria max 2744 KB
+
+
+==================== v2 ====================
+correccion: OK  -> grad f(1,2,3) = (8, 15, 8)
+Filas con FALLO de correccion: 0
+  caso S inicio:  15:13:11 carga: 5.02, 3.27, 1.54
+  caso S fin:     15:14:55 carga: 5.42, 3.75, 1.89
+  caso M inicio:  15:14:55 carga: 5.42, 3.75, 1.89
+  caso M fin:     15:15:53 carga: 4.44, 3.72, 1.99
+  caso L inicio:  15:15:53 carga: 4.44, 3.72, 1.99
+  caso L fin:     15:18:53 carga: 5.31, 3.85, 2.31
+
+Caso n=50 M=200 | T secuencial = 0.210991 s | speedup por hilos:
+  version            1      2      4      6      8     12
+  omp_basico      1.00   1.95   2.96   5.23   6.65   5.53
+  omp_collapse    0.86   1.67   2.28   2.49   1.14   0.94
+  omp_sections    1.00   1.92   1.70   1.93   1.92   1.93
+  omp_static      1.00   1.95   3.71   5.23   6.71   4.57
+  omp_dynamic     1.00   1.80   2.91   5.05   6.13   7.40
+  omp_guided      1.00   1.94   3.65   5.02   6.13   7.19
+  anidado con 12 hilos (ext x int = speedup): 12x1=5.13 6x2=0.47 4x3=0.19 3x4=0.11 2x6=0.06 1x12=0.02
+  desequilibrio maximo (versiones de 1 nivel): 2.92
+
+Caso n=200 M=1000 | T secuencial = 0.280800 s | speedup por hilos:
+  version            1      2      4      6      8     12
+  omp_basico      1.00   2.00   4.00   5.87   7.98  11.50
+  omp_collapse    0.96   1.92   3.83   5.74   7.63  11.29
+  omp_sections    1.01   2.00   2.00   1.89   2.00   1.47
+  omp_static      1.00   2.00   4.00   5.87   7.98  11.64
+  omp_dynamic     1.00   2.00   4.00   5.91   7.97  11.72
+  omp_guided      1.00   2.00   3.99   5.90   7.95  11.69
+  anidado con 12 hilos (ext x int = speedup): 12x1=11.43 6x2=4.62 4x3=2.84 3x4=1.64 2x6=1.06 1x12=0.37
+  desequilibrio maximo (versiones de 1 nivel): 4.84
+
+Caso n=500 M=4000 | T secuencial = 0.965436 s | speedup por hilos:
+  version            1      2      4      6      8     12
+  omp_basico      1.00   2.00   4.01   5.98   7.96  11.90
+  omp_collapse    0.98   1.97   3.93   5.90   7.85  11.77
+  omp_sections    1.00   2.01   2.00   2.00   1.92   1.92
+  omp_static      1.00   2.00   4.02   5.98   7.95  11.91
+  omp_dynamic     1.00   2.01   4.02   6.00   7.98  11.96
+  omp_guided      1.00   2.01   4.01   6.00   7.98  11.94
+  anidado con 12 hilos (ext x int = speedup): 12x1=11.86 6x2=7.81 4x3=5.74 3x4=5.04 2x6=6.32 1x12=2.05
+  desequilibrio maximo (versiones de 1 nivel): 6.05
+
+Filas con error > 1e-9: 0
+
+Uso de recursos del programa (casos S/M/L completos y, desde v2, cada version):
+   L: tiempo 2:59.19 | CPU media 328% | memoria max 10528 KB
+   M: tiempo 0:58.70 | CPU media 358% | memoria max 3664 KB
+   S: tiempo 1:43.63 | CPU media 446% | memoria max 2852 KB
+   omp_anidado: tiempo 0:07.78 | CPU media 368% | memoria max 3624 KB
+   omp_basico: tiempo 0:01.08 | CPU media 212% | memoria max 2744 KB
+   omp_collapse: tiempo 0:01.10 | CPU media 224% | memoria max 2744 KB
+   omp_dynamic: tiempo 0:01.08 | CPU media 212% | memoria max 2636 KB
+   omp_guided: tiempo 0:01.08 | CPU media 212% | memoria max 2744 KB
+   omp_sections: tiempo 0:01.79 | CPU media 209% | memoria max 2636 KB
+   omp_static: tiempo 0:01.09 | CPU media 212% | memoria max 2604 KB
+
+
