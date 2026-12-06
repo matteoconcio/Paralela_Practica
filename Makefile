@@ -1,5 +1,8 @@
 CC     = gcc
-CFLAGS = -O2 -fopenmp -Wall -Wextra -std=gnu11
+# Optimización del compilador. v4: -O2. v5 (mejora B9): -O3 -march=native.
+# Para compilar como la v4 sin tocar el fichero: make OPT=-O2
+OPT    = -O3 -march=native
+CFLAGS = $(OPT) -fopenmp -Wall -Wextra -std=gnu11
 LDLIBS = -lm
 OBJ    = main.o sistema.o gradiente.o jacobiano.o
 

@@ -7,7 +7,8 @@ en versión secuencial y en varias versiones paralelas con OpenMP.
 ## Compilar
 
 ```bash
-make            # genera el ejecutable ./pp  (gcc -O2 -fopenmp)
+make            # genera el ejecutable ./pp  (gcc -O3 -march=native -fopenmp)
+make OPT=-O2    # compila con las opciones de la v4
 make prueba     # comprueba los dos ejemplos del enunciado
 make clean
 ```
@@ -140,3 +141,4 @@ casos S (P = 12 y P = 120) y M (P = 12), y repite 3 veces el anidado con
 | v2 | Infraestructura de medida: opción `-V`, hilos por defecto 1–12, carga de los hilos internos del anidado, script `medir_version.sh` y este README. El cálculo no cambia |
 | v3 | Mejor reparto del trabajo: anidado con una sola región interna por hilo externo (antes, una por variable), collapse con `reduction` sobre el array en lugar de `atomic`, y opción `-ch` para el chunk de la planificación (por defecto igual que v2) |
 | v4 | Evaluación en P puntos: opción `-P` (por defecto 1, igual que v3), varios puntos en el fichero, versiones `omp_puntos` y `omp_anidado_pv` (puntos × variables) y script `herramientas/medir_puntos.sh` |
+| v5 | Opciones del compilador: `-O3 -march=native` en lugar de `-O2` (variable `OPT` del `Makefile`). El código C no cambia |
