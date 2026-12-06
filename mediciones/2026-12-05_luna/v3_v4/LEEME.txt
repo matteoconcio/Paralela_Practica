@@ -1,0 +1,30 @@
+Comparación v3 frente a v4 con un solo punto (P = 1)
+5 dic 2026, servidor luna (2 x Xeon E5-2603 v4, 12 núcleos)
+Horas del servidor (UTC): v3 de 18:14 a 18:18, v4 de 18:18 a 18:23.
+Carga al empezar: 0,00 (1 usuario conectado).
+
+Código medido: v3 = main tras el PR #5 (72df72c); v4 = rama v4-puntos
+(09340fa, PR #6). Compilado con make (-O2 -fopenmp), 0 avisos.
+
+Medida: comparar_versiones.sh de la v4 con las dos carpetas
+   herramientas/comparar_versiones.sh v3 v4
+Es la batería de siempre (medir_version.sh): casos S (50 var., 200 mon.),
+M (200, 1000) y L (500, 4000), densidad 0,5, semilla 1, hilos
+1/2/4/6/8/12. Sin -P la v4 evalúa un solo punto, igual que la v3.
+
+   resumen.txt   resumen de las dos versiones
+   v3/, v4/      resultados de cada una (tiempos.csv, salidas, recursos,
+                 carga, vmstat; consola.txt = salida del script)
+
+Conclusiones:
+- 0 resultados con error > 1e-9 en las dos versiones (máximo 4,0e-15).
+- El tiempo secuencial no cambia: S 0,2996 / 0,2993 s, M 0,2814 /
+  0,2808 s, L 0,9644 / 0,9650 s (v3 / v4).
+- Versiones de un nivel: 35 de 36 configuraciones de M y 36 de 36 de L
+  dentro del ±5 %. En S solo 20 de 36: allí cada gradiente dura 0,58 ms
+  y con muchos hilos las medidas cambian de una ejecución a otra en los
+  dos sentidos (16 suben y 12 bajan, contando el anidado).
+- El anidado de la batería es de una sola ejecución; la comparación
+  fiable, con 3 ejecuciones, está en ../puntos_v4/ (M y L con P = 1).
+- Conclusión: con P = 1 la v4 rinde igual que la v3, como se esperaba
+  (las 7 versiones de un punto no cambian).
