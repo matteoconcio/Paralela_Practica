@@ -129,6 +129,8 @@ casos S (P = 12 y P = 120) y M (P = 12), y repite 3 veces el anidado con
 | 5 dic 2026 | v2 y v3 | Mismos resultados (0 errores) y misma escalabilidad en las versiones de un nivel; collapse sube del 1 % al 4 % en M y L | `mediciones/2026-12-05_luna/v2_v3/` |
 | 5 dic 2026 | v3, solo anidado (3 ejecuciones, con y sin afinidad) | Los repartos intermedios suben a 10–10,5 en L (v2: 4,9–9,5). Con `OMP_PROC_BIND=spread,close` son estables; con `close` los equipos internos se solapan y bajan a 4–6 | `mediciones/2026-12-05_luna/anidado_v3/` |
 | 5 dic 2026 | v3, chunk (`-ch 0` y `-ch 4`) | Un chunk de 4 empeora static, dynamic y guided (del 2 % al 15 % con 12 hilos): se deja el valor por defecto | `mediciones/2026-12-05_luna/chunk_v3/` |
+| 5 dic 2026 | v3 y v4 (P = 1) | Mismos resultados (0 errores) y misma escalabilidad: 35 de 36 configuraciones de M y 36 de 36 de L dentro del ±5 % | `mediciones/2026-12-05_luna/v3_v4/` |
+| 5 dic 2026 | v4 con varios puntos (S con P = 12 y 120, M con P = 12) | Repartir puntos (`omp_puntos`) da 11,32 con 12 hilos en S, frente a 9,2 repartiendo variables; en M todas dan 11,7. El anidado puntos × variables supera a variables × monomios (S, 2 × 6 con afinidad: 10,06 frente a 1,48). Con P = 1 el anidado repite a la v3 | `mediciones/2026-12-05_luna/puntos_v4/` |
 
 ## Versiones
 
