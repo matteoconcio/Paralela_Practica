@@ -1,0 +1,23 @@
+==============================================================
+ GRADIENTE | n = 200 variables, 1 ecuacion(es), 1000 monomios en total
+ Entorno: 12 procesadores logicos, 12 hilos maximos
+==============================================================
+
+PASO 3. Evaluacion en el punto (1.12057, 1.29693, 1.38729, 0.76474, 1.31718, 0.984449, 0.99089, 1.15617, 1.28542, 0.786293, ...)
+  grad f = (8.18461e+06, -88895.9, -27892.6, -144075, 1.03697e+07, 4.55977e+06, 1.38973e+07, 3.93545e+06, 3.55721e+06, 1.16126e+07, ...)
+
+Tiempos: mediana de 3 repeticiones, 7 calculos por medida
+Tiempo secuencial: 0.275521 s
+Chunk de static/dynamic/guided: 0 (el de OpenMP por defecto)
+
+  version          P  ext x int       T (s)   Speedup    Efic.    Overhead   Deseq     Error
+  secuencial       1   1x1     0.275521     1.000    1.000    0.000000    1.00   0.0e+00 OK
+
+  Paralelismo anidado omp_anidado (externo: variables, interno: monomios)
+  omp_anidado     12  12x1     0.024395    11.294    0.941    0.017214    1.03   0.0e+00 OK
+  omp_anidado     12   6x2     0.036763     7.495    0.625    0.165630    1.11   8.7e-16 OK
+  omp_anidado     12   4x3     0.036880     7.471    0.623    0.167033    1.03   1.6e-15 OK
+  omp_anidado     12   3x4     0.041416     6.653    0.554    0.221468    1.03   8.7e-16 OK
+  omp_anidado     12   2x6     0.027824     9.902    0.825    0.058366    1.01   9.6e-16 OK
+  omp_anidado     12   1x12    0.054574     5.049    0.421    0.379372    1.29   9.6e-16 OK
+

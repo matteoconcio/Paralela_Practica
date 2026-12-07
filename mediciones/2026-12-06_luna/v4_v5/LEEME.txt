@@ -1,0 +1,113 @@
+Opciones del compilador: v4 (-O2) frente a v5 (-O3 y -O3 -march=native), mejora B9
+6 dic 2026, servidor luna (2 x Xeon E5-2603 v4, 12 núcleos)
+Horas del servidor (UTC): batería completa de 23:23 a 23:37,
+medir_puntos.sh de 23:36 a 00:06. Carga al empezar: 0,08.
+
+Código medido: el mismo código C en las tres carpetas.
+   v4      main tras el PR #7 (0b73e53), Makefile con -O2
+   v5_O3   rama v5-flags (604677c, PR #8, cerrado sin fusionar) con OPT = -O3
+   v5      rama v5-flags (604677c), OPT = -O3 -march=native
+Las tres compilan sin avisos (compilacion.txt de cada carpeta).
+
+Medida (todo seguido, lanzado con nohup):
+   herramientas/comparar_versiones.sh v4 v5_O3 v5
+   y después, en cada carpeta: herramientas/medir_puntos.sh
+
+   resumen.txt              resumen de la batería completa de las tres
+   v4/, v5_O3/, v5/         resultados de la batería (tiempos.csv, salidas,
+                            recursos, carga, vmstat; consola.txt)
+   puntos/v4, v5_O3, v5     resultados de medir_puntos.sh (puntos.csv,
+                            anidado.csv, anidado_spread.csv, resumen.txt)
+   tiempos_gradiente.dat    por versión y caso: P, cálculos por medida y
+                            tiempo secuencial de una medida
+   tiempo_gradiente.txt     tiempo de un gradiente en un punto (abajo)
+   medida.log               salida completa
+
+0 resultados con error > 1e-9 en las tres versiones.
+
+--- 1. Tiempo de un gradiente en un punto (versión secuencial) ---
+Tiempo secuencial / (cálculos por medida x P). El speedup se calcula frente
+a la secuencial de la misma compilación, así que no basta para comparar
+opciones del compilador: aquí se compara el tiempo.
+
+  Caso       v4 (ms)   v5_O3 (ms)   v5 (ms)   v4/v5_O3   v4/v5
+  S           0,5846     0,5852     0,5782     0,999     1,011
+  M          40,116     40,167     39,384      0,999     1,019
+  L         965,31     964,43     943,71       1,001     1,023
+  S, P=12     0,5839     0,5846     0,5777     0,999     1,011
+  S, P=120    0,5839     0,5846     0,5777     0,999     1,011
+  M, P=12    40,105     40,201     39,392      0,998     1,018
+
+- -O3 solo no cambia nada (diferencias de 0,1-0,2 %).
+- -O3 -march=native gana un 1-2 % en la secuencial.
+
+--- 2. Batería completa: tiempo absoluto frente a v4 (versiones de un nivel) ---
+Configuraciones (6 versiones x 6 números de hilos) con el tiempo dentro del
+±5 % del de la v4:
+
+           v5_O3     v5
+  M        34/36    33/36
+  L        36/36    31/36
+
+- Con -march=native, las versiones for (basico, collapse, static, dynamic,
+  guided) son un 2 % más rápidas en M y L con cualquier número de hilos
+  (basico con 12 hilos: 1,018 en M y 1,024 en L). El speedup casi no cambia
+  porque mejoran igual la secuencial y la paralela.
+- Todas las configuraciones fuera del ±5 % con -march=native son de
+  omp_sections, que tarda hasta un 12 % más (v4/v5 = 0,92 en M con 2-6
+  hilos y 0,89-0,92 en L con 2-12 hilos), también con 1 hilo (M: 0,96;
+  L: 0,97).
+- El caso S sigue con demasiado ruido para comparar (basico con 12 hilos:
+  7,31 en v4 y 1,83 en v5).
+
+--- 3. Varios puntos: speedup con 12 hilos (medir_puntos.sh) ---
+
+  Caso / versión     basico collapse static dynamic guided sections puntos
+  S, P=12    v4       9,21    9,45    8,72   8,80    8,66    1,93   11,15
+             v5_O3    9,18    9,55    8,68   8,76    8,66    1,93   11,42
+             v5       9,08    9,47    8,61   8,74    8,59    1,79   10,27
+  S, P=120   v4       9,15    9,43    8,83   8,84    8,57    1,94   11,41
+             v5_O3    9,14    9,62    8,78   8,78    8,67    1,93   11,60
+             v5       9,08    9,64    8,70   8,74    8,60    1,79   10,85
+  M, P=12    v4      11,67   11,72   11,67  11,72   11,74    1,43   11,77
+             v5_O3   11,70   11,73   11,68  11,73   11,75    1,46   11,86
+             v5      11,69   11,71   11,68  11,73   11,75    1,30   10,94
+
+En tiempo por gradiente (v4 / v5, > 1 = v5 más rápida), igual con 1 a 12 hilos:
+  omp_basico y omp_dynamic   1,00 en S y 1,02 en M
+  omp_puntos                 0,96 en S y 0,95 en M
+  omp_sections               0,93-0,95
+(En S con P = 12 la v5 usó 34 cálculos por medida y la v4 42: la columna
+tiempo del CSV es por medida y hay que dividir entre los cálculos.)
+
+- omp_puntos con -march=native es un 4-5 % más lenta con cualquier número de
+  hilos, también con 1, así que no es un efecto del paralelismo.
+
+--- 4. Anidado con 12 hilos, mediana de 3 (puntos/*/anidado*.csv) ---
+- Con spread,close, v5_O3 repite a la v4 con diferencias de menos del 2 %,
+  salvo dos repartos de pv en M con P = 12 en los que sale mejor
+  (6 x 2: 11,76 frente a 9,69; 2 x 6: 9,42 frente a 8,48).
+- Con -march=native, variables x monomios (omp_anidado) baja un 1 % de
+  speedup, lo que en tiempo queda igual que la v4 porque la secuencial es un
+  2 % más rápida. Puntos x variables (omp_anidado_pv) baja un 5-7 %
+  (M P=12 12 x 1: 11,75 -> 10,91), como omp_puntos.
+- Sin afinidad, los repartos intermedios siguen variando entre ejecuciones
+  como en la v4.
+
+--- 5. Por qué la mejora es pequeña ---
+gcc -fopt-info-vec (mismo código, -O3 y -O3 -march=broadwell): el bucle
+interno de derivada_parcial() (sistema.h, línea 68) no se vectoriza con
+ninguna de las dos opciones. Es un producto con accesos indirectos a la tabla
+de potencias y, sin -ffast-math, el compilador no puede reordenarlo.
+-march=native solo pasa de 16 a 32 bytes algunos bloques de preparación.
+
+Conclusiones:
+- B9 da poco: -O3 nada, y -march=native un 2 % en las versiones que reparten
+  variables, a cambio de un 4-12 % menos en omp_puntos, omp_anidado_pv y
+  omp_sections. Como en esta máquina la mejor versión con varios puntos es
+  omp_puntos, -march=native no compensa.
+- Por eso el PR #8 se cerró sin fusionar: main sigue compilando con -O2.
+- Queda por explicar por qué -march=native hace más lentas justo esas tres
+  funciones, si el núcleo no se vectoriza en ninguna. Hipótesis sin
+  comprobar: cambia la planificación de instrucciones del núcleo tal como
+  queda dentro de cada función.

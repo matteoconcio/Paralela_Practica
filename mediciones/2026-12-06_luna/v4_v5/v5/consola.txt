@@ -1,0 +1,45 @@
+== Midiendo v5 | hilos: 1,2,4,6,8,12 | resultados en resultados/v5_20261206_2332 ==
+   compilado (avisos: 0)
+   correccion: OK  -> grad f(1,2,3) = (8, 15, 8)
+   caso S (n=50, M=200) ... carga: 3.19, 2.59, 1.36
+   caso M (n=200, M=1000) ... carga: 4.08, 2.91, 1.56
+   caso L (n=500, M=4000) ... carga: 3.55, 2.91, 1.61
+   recursos por version (caso M, 12 hilos)
+
+== Resumen v5 ==
+Filas con FALLO de correccion: 0
+Mejor speedup de cada version (por caso):
+   n=200  omp_anidado   speedup  11.38  (12x1 hilos)
+   n=200  omp_basico    speedup  11.67  (12x1 hilos)
+   n=200  omp_collapse  speedup  11.55  (12x1 hilos)
+   n=200  omp_dynamic   speedup  11.69  (12x1 hilos)
+   n=200  omp_guided    speedup  11.73  (12x1 hilos)
+   n=200  omp_sections  speedup   1.81  (2x1 hilos)
+   n=200  omp_static    speedup  11.65  (12x1 hilos)
+   n=50   omp_anidado   speedup   5.89  (8x1 hilos)
+   n=50   omp_basico    speedup   6.28  (8x1 hilos)
+   n=50   omp_collapse  speedup   5.15  (6x1 hilos)
+   n=50   omp_dynamic   speedup   4.96  (8x1 hilos)
+   n=50   omp_guided    speedup   5.65  (8x1 hilos)
+   n=50   omp_sections  speedup   1.80  (6x1 hilos)
+   n=50   omp_static    speedup   7.99  (12x1 hilos)
+   n=500  omp_anidado   speedup  12.21  (12x1 hilos)
+   n=500  omp_basico    speedup  11.90  (12x1 hilos)
+   n=500  omp_collapse  speedup  11.89  (12x1 hilos)
+   n=500  omp_dynamic   speedup  11.94  (12x1 hilos)
+   n=500  omp_guided    speedup  11.93  (12x1 hilos)
+   n=500  omp_sections  speedup   1.81  (2x1 hilos)
+   n=500  omp_static    speedup  11.88  (12x1 hilos)
+Uso de recursos del programa (casos S/M/L completos y, desde v2, cada version):
+   L: tiempo 2:31.37 | CPU media 288% | memoria max 10592 KB
+   M: tiempo 0:36.56 | CPU media 308% | memoria max 3584 KB
+   S: tiempo 1:16.22 | CPU media 485% | memoria max 2728 KB
+   omp_anidado: tiempo 0:01.91 | CPU media 485% | memoria max 3368 KB
+   omp_basico: tiempo 0:01.07 | CPU media 212% | memoria max 2796 KB
+   omp_collapse: tiempo 0:01.06 | CPU media 213% | memoria max 2644 KB
+   omp_dynamic: tiempo 0:01.06 | CPU media 212% | memoria max 2736 KB
+   omp_guided: tiempo 0:01.06 | CPU media 212% | memoria max 2640 KB
+   omp_sections: tiempo 0:01.81 | CPU media 206% | memoria max 2688 KB
+   omp_static: tiempo 0:01.07 | CPU media 212% | memoria max 2592 KB
+
+Listo. Pasa el fichero resultados_v5_20261206_2332.tar.gz (o la carpeta resultados/v5_20261206_2332).

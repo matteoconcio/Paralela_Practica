@@ -1,0 +1,9 @@
+S P=12 inicio:  23:46:43 up 115 days, 17:52,  1 user,  load average: 5.03, 5.01, 3.39
+S P=12 fin:     23:48:05 up 115 days, 17:53,  1 user,  load average: 5.14, 4.98, 3.51
+S P=120 inicio:  23:48:05 up 115 days, 17:53,  1 user,  load average: 5.14, 4.98, 3.51
+S P=120 fin:     23:49:26 up 115 days, 17:55,  1 user,  load average: 5.51, 5.01, 3.63
+M P=12 inicio:  23:49:26 up 115 days, 17:55,  1 user,  load average: 5.51, 5.01, 3.63
+M P=12 fin:     23:51:14 up 115 days, 17:56,  1 user,  load average: 4.21, 4.50, 3.59
+anidado sin afinidad inicio:  23:51:14 up 115 days, 17:56,  1 user,  load average: 4.21, 4.50, 3.59
+anidado spread,close inicio:  23:54:13 up 115 days, 17:59,  1 user,  load average: 6.81, 5.50, 4.13
+anidado fin:  23:56:15 up 115 days, 18:01,  1 user,  load average: 5.29, 5.24, 4.20

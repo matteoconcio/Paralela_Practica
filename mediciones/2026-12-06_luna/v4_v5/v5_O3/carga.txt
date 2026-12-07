@@ -1,0 +1,6 @@
+caso S inicio:  23:28:01 up 115 days, 17:33,  1 user,  load average: 2.94, 1.70, 0.73
+caso S fin:     23:29:01 up 115 days, 17:34,  1 user,  load average: 4.27, 2.32, 1.01
+caso M inicio:  23:29:01 up 115 days, 17:34,  1 user,  load average: 4.27, 2.32, 1.01
+caso M fin:     23:29:37 up 115 days, 17:35,  1 user,  load average: 3.75, 2.40, 1.08
+caso L inicio:  23:29:37 up 115 days, 17:35,  1 user,  load average: 3.75, 2.40, 1.08
+caso L fin:     23:32:10 up 115 days, 17:37,  1 user,  load average: 3.82, 2.68, 1.37

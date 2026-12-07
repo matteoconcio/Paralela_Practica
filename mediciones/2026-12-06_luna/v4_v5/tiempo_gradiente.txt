@@ -1,0 +1,10 @@
+Tiempo de un gradiente en un punto, version secuencial (ms)
+y mejora frente a v4 (tiempo v4 / tiempo de la version)
+
+  caso               v4        v5_O3           v5   v4/v5_O3      v4/v5
+  L            965.3080     964.4250     943.7120      1.001      1.023
+  M             40.1161      40.1666      39.3840      0.999      1.019
+  S              0.5846       0.5852       0.5782      0.999      1.011
+  M_P12         40.1046      40.2014      39.3922      0.998      1.018
+  S_P12          0.5839       0.5846       0.5777      0.999      1.011
+  S_P120         0.5839       0.5846       0.5777      0.999      1.011
