@@ -1,0 +1,52 @@
+==============================================================
+ GRADIENTE | n = 3 variables, 1 ecuacion(es), 4 monomios en total
+ Entorno: 12 procesadores logicos, 12 hilos maximos
+==============================================================
+
+Funcion de partida:
+f = 3*x*y + 4*y*z + 2*x + 5
+
+PASO 1. Derivadas parciales
+  df/dx = 3*y + 2
+  df/dy = 3*x + 4*z
+  df/dz = 4*y
+
+PASO 2. Gradiente
+  grad f = (3*y + 2, 3*x + 4*z, 4*y)
+
+PASO 3. Evaluacion en el punto (1, 2, 3)
+  grad f = (8, 15, 8)
+
+Tiempos: mediana de 1 repeticiones, 100 calculos por medida
+Tiempo secuencial: 0.000011 s
+Chunk de static/dynamic/guided: 0 (el de OpenMP por defecto)
+
+  version          P  ext x int       T (s)   Speedup    Efic.    Overhead   Deseq     Error
+  secuencial       1   1x1     0.000011     1.000    1.000    0.000000    1.00   0.0e+00 OK
+
+  omp_basico       2   2x1     0.000313     0.036    0.018    0.000614    1.15   0.0e+00 OK
+  omp_basico       4   4x1     0.000497     0.023    0.006    0.001978    1.53   0.0e+00 OK
+
+  omp_collapse     2   2x1     0.000339     0.033    0.017    0.000666    1.15   0.0e+00 OK
+  omp_collapse     4   4x1     0.000597     0.019    0.005    0.002375    1.21   0.0e+00 OK
+
+  omp_sections     2   2x1     0.000323     0.035    0.018    0.000634    1.95   0.0e+00 OK
+  omp_sections     4   4x1     0.000569     0.020    0.005    0.002266    1.55   0.0e+00 OK
+
+  omp_static       2   2x1     0.000355     0.032    0.016    0.000700    1.15   0.0e+00 OK
+  omp_static       4   4x1     0.000717     0.016    0.004    0.002856    1.51   0.0e+00 OK
+
+  omp_dynamic      2   2x1     0.000339     0.033    0.017    0.000666    1.95   0.0e+00 OK
+  omp_dynamic      4   4x1     0.000742     0.015    0.004    0.002957    1.24   0.0e+00 OK
+
+  omp_guided       2   2x1     0.000319     0.035    0.018    0.000628    1.97   0.0e+00 OK
+  omp_guided       4   4x1     0.000794     0.014    0.004    0.003165    1.20   0.0e+00 OK
+
+  Paralelismo anidado omp_anidado (externo: variables, interno: monomios)
+  omp_anidado      2   2x1     0.000650     0.017    0.009    0.001288    1.21   0.0e+00 OK
+  omp_anidado      2   1x2     0.004884     0.002    0.001    0.009757    1.30   0.0e+00 OK
+
+  omp_anidado      4   4x1     0.000779     0.015    0.004    0.003106    1.42   0.0e+00 OK
+  omp_anidado      4   2x2     0.006594     0.002    0.000    0.026365    1.32   0.0e+00 OK
+  omp_anidado      4   1x4     0.011234     0.001    0.000    0.044925    1.23   0.0e+00 OK
+
