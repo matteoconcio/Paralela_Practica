@@ -131,7 +131,7 @@ casos S (P = 12 y P = 120) y M (P = 12), y repite 3 veces el anidado con
 | 5 dic 2026 | v3, chunk (`-ch 0` y `-ch 4`) | Un chunk de 4 empeora static, dynamic y guided (del 2 % al 15 % con 12 hilos): se deja el valor por defecto | `mediciones/2026-12-05_luna/chunk_v3/` |
 | 5 dic 2026 | v3 y v4 (P = 1) | Mismos resultados (0 errores) y misma escalabilidad: 35 de 36 configuraciones de M y 36 de 36 de L dentro del ±5 % | `mediciones/2026-12-05_luna/v3_v4/` |
 | 5 dic 2026 | v4 con varios puntos (S con P = 12 y 120, M con P = 12) | Repartir puntos (`omp_puntos`) da 11,32 con 12 hilos en S, frente a 9,2 repartiendo variables; en M todas dan 11,7. El anidado puntos × variables supera a variables × monomios (S, 2 × 6 con afinidad: 10,06 frente a 1,48). Con P = 1 el anidado repite a la v3 | `mediciones/2026-12-05_luna/puntos_v4/` |
-| 6 dic 2026 | v4 (`-O2`), v5 con `-O3` y v5 con `-O3 -march=native` | `-O3` no cambia nada. `-march=native` hace un 2 % más rápidas la secuencial y las versiones `for` en M y L, pero un 4-5 % más lentas `omp_puntos` y `omp_anidado_pv` y hasta un 12 % `omp_sections`. El bucle interno no se vectoriza con ninguna de las opciones | `mediciones/2026-12-06_luna/v4_v5/` |
+| 6 dic 2026 | v4 (`-O2`) frente a `-O3` y `-O3 -march=native` (mejora B9, PR #8 cerrado sin fusionar) | `-O3` no cambia nada. `-march=native` hace un 2 % más rápidas la secuencial y las versiones `for` en M y L, pero un 4-5 % más lentas `omp_puntos` y `omp_anidado_pv` y hasta un 12 % `omp_sections`. El bucle interno no se vectoriza con ninguna de las opciones. Se mantiene `-O2` | `mediciones/2026-12-06_luna/v4_v5/` |
 
 ## Versiones
 

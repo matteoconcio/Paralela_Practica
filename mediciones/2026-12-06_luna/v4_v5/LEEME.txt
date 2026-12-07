@@ -5,8 +5,8 @@ medir_puntos.sh de 23:36 a 00:06. Carga al empezar: 0,08.
 
 Código medido: el mismo código C en las tres carpetas.
    v4      main tras el PR #7 (0b73e53), Makefile con -O2
-   v5_O3   rama v5-flags (604677c, PR #8) con OPT = -O3
-   v5      rama v5-flags (604677c, PR #8), OPT = -O3 -march=native
+   v5_O3   rama v5-flags (604677c, PR #8, cerrado sin fusionar) con OPT = -O3
+   v5      rama v5-flags (604677c), OPT = -O3 -march=native
 Las tres compilan sin avisos (compilacion.txt de cada carpeta).
 
 Medida (todo seguido, lanzado con nohup):
@@ -106,6 +106,7 @@ Conclusiones:
   variables, a cambio de un 4-12 % menos en omp_puntos, omp_anidado_pv y
   omp_sections. Como en esta máquina la mejor versión con varios puntos es
   omp_puntos, -march=native no compensa.
+- Por eso el PR #8 se cerró sin fusionar: main sigue compilando con -O2.
 - Queda por explicar por qué -march=native hace más lentas justo esas tres
   funciones, si el núcleo no se vectoriza en ninguna. Hipótesis sin
   comprobar: cambia la planificación de instrucciones del núcleo tal como
