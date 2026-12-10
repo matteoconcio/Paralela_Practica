@@ -28,6 +28,9 @@
      -csv f.csv   añade los resultados a un CSV
      -o f.txt     guarda en un fichero el resultado completo (gradiente
                   en cada punto o matriz Jacobiana), con 17 cifras
+     -c f.txt     caché del resultado: si f.txt ya tiene el resultado de
+                  la MISMA función y los MISMOS puntos, se lee y no se
+                  recalcula; si no, se calcula y se guarda en f.txt
      -v           muestra la carga detallada por hilo
    ================================================================== */
 #include <stdio.h>
@@ -84,6 +87,7 @@ typedef struct {
     int reps, iters, verbose;
     const char *csv;
     const char *salida;      /* -o: fichero con el resultado completo */
+    const char *cache;       /* -c: caché del resultado (se reutiliza)  */
     const char *sel;         /* -V: versiones elegidas (NULL = todas) */
 } Config;
 
@@ -94,7 +98,7 @@ static void uso(void)
         "Uso: ./pp grad (-f fichero | -r N M)      [opciones]\n"
         "     ./pp jac  (-f fichero | -r N NEQ K)  [opciones]\n"
         "Opciones: -p 1,2,4,6,8,12  -P 1  -V omp_basico,...  -ch 0  -R 5  -it 0  -d 0.5  -s 1\n"
-        "          -csv res.csv  -o resultado.txt  -v\n");
+        "          -csv res.csv  -o resultado.txt  -c cache.txt  -v\n");
     exit(1);
 }
 
@@ -128,6 +132,7 @@ static Config leer_args(int argc, char **argv)
         else if (!strcmp(argv[a], "-s")   && a + 1 < argc) c.semilla  = (unsigned)atoi(argv[++a]);
         else if (!strcmp(argv[a], "-csv") && a + 1 < argc) c.csv      = argv[++a];
         else if (!strcmp(argv[a], "-o")   && a + 1 < argc) c.salida   = argv[++a];
+        else if (!strcmp(argv[a], "-c")   && a + 1 < argc) c.cache    = argv[++a];
         else if (!strcmp(argv[a], "-V")   && a + 1 < argc) c.sel      = argv[++a];
         else if (!strcmp(argv[a], "-ch")  && a + 1 < argc) g_chunk    = atoi(argv[++a]);
         else if (!strcmp(argv[a], "-P")   && a + 1 < argc) { c.P = atoi(argv[++a]); c.P_dado = 1; }
@@ -300,38 +305,83 @@ static void imprimir_vector(const double *v, int n)   /* (a, b, c, ...) */
     printf("%s)", n > mv ? ", ..." : "");
 }
 
-/* Guarda el resultado completo (no solo lo que cabe en pantalla) para
-   poder consultarlo o compararlo después. Gradiente: por cada punto,
-   una línea con el punto y otra con el gradiente. Jacobiano: una fila
-   por ecuación. 17 cifras significativas: un double se lee igual.   */
+/* ---------------- GUARDAR Y REUTILIZAR EL RESULTADO ----------------
+   Huella de la función y de los puntos (FNV-1a de 64 bits sobre todos
+   sus datos). Si cambia un coeficiente, un exponente o un punto, la
+   huella cambia y el resultado guardado deja de valer.               */
+static unsigned long long huella_datos(unsigned long long h, const void *d, size_t len)
+{
+    const unsigned char *b = d;
+    for (size_t i = 0; i < len; i++) { h ^= b[i]; h *= 1099511628211ULL; }
+    return h;
+}
+
+static unsigned long long huella(const Sistema *s, int jac)
+{
+    unsigned long long h = 14695981039346656037ULL;
+    int cab[5] = {jac, s->n, s->neq, s->M, s->P};
+    h = huella_datos(h, cab, sizeof cab);
+    h = huella_datos(h, s->ini,  (size_t)(s->neq + 1) * sizeof(int));
+    h = huella_datos(h, s->coef, (size_t)s->M * sizeof(double));
+    h = huella_datos(h, s->expo, (size_t)s->M * s->n * sizeof(int));
+    h = huella_datos(h, s->x,    (size_t)s->P * s->n * sizeof(double));
+    return h;
+}
+
+/* Guarda el resultado completo (no solo lo que cabe en pantalla).
+   Línea 'huella', y después: gradiente, por cada punto una línea 'x'
+   con el punto y una 'g' con el gradiente; Jacobiano, la línea 'x' y
+   una línea 'j' por ecuación. 17 cifras: un double se lee igual.    */
 static int guardar_resultado(const char *ruta, const Sistema *s,
                              const double *r, int jac)
 {
     FILE *f = fopen(ruta, "w");
     if (!f) { perror(ruta); return 0; }
-    if (!jac) {
-        fprintf(f, "# gradiente: %d variables, %d monomios, %d puntos\n", s->n, s->M, s->P);
-        fprintf(f, "# por cada punto: linea 'x' con el punto y linea 'g' con el gradiente\n");
-        for (int p = 0; p < s->P; p++) {
-            fprintf(f, "x");
-            for (int i = 0; i < s->n; i++) fprintf(f, " %.17g", s->x[(size_t)p * s->n + i]);
-            fprintf(f, "\ng");
-            for (int i = 0; i < s->n; i++) fprintf(f, " %.17g", r[(size_t)p * s->n + i]);
-            fprintf(f, "\n");
-        }
-    } else {
-        fprintf(f, "# jacobiano: %d ecuaciones x %d variables\n", s->neq, s->n);
+    if (!jac) fprintf(f, "# gradiente: %d variables, %d monomios, %d puntos\n", s->n, s->M, s->P);
+    else      fprintf(f, "# jacobiano: %d ecuaciones x %d variables\n", s->neq, s->n);
+    fprintf(f, "huella %016llx\n", huella(s, jac));
+    for (int p = 0; p < s->P; p++) {
         fprintf(f, "x");
-        for (int i = 0; i < s->n; i++) fprintf(f, " %.17g", s->x[i]);
-        fprintf(f, "\n# fila e = derivadas de la ecuacion e respecto a x1 ... xn\n");
-        for (int e = 0; e < s->neq; e++) {
-            for (int j = 0; j < s->n; j++)
-                fprintf(f, "%s%.17g", j ? " " : "", r[(size_t)e * s->n + j]);
+        for (int i = 0; i < s->n; i++) fprintf(f, " %.17g", s->x[(size_t)p * s->n + i]);
+        fprintf(f, "\n");
+        const int filas = jac ? s->neq : 1;
+        for (int e = 0; e < filas; e++) {
+            const double *fila = r + ((size_t)p * filas + e) * s->n;
+            fprintf(f, "%c", jac ? 'j' : 'g');
+            for (int i = 0; i < s->n; i++) fprintf(f, " %.17g", fila[i]);
             fprintf(f, "\n");
         }
     }
     fclose(f);
     return 1;
+}
+
+/* Lee un resultado guardado. Devuelve 1 solo si el fichero existe,
+   su huella es la de esta función y estos puntos, y trae los 'len'
+   valores; en cualquier otro caso devuelve 0 y hay que calcular.   */
+static int leer_resultado(const char *ruta, const Sistema *s,
+                          double *r, int len, int jac)
+{
+    FILE *f = fopen(ruta, "r");
+    if (!f) return 0;
+    char linea[64];
+    unsigned long long h = 0;
+    int ok = 0, k = 0, c;
+    while (fscanf(f, "%63s", linea) == 1) {
+        if (linea[0] == '#') { while ((c = fgetc(f)) != '\n' && c != EOF); continue; }
+        if (!strcmp(linea, "huella")) {
+            ok = fscanf(f, "%llx", &h) == 1 && h == huella(s, jac);
+            if (!ok) break;
+        } else if (!strcmp(linea, "x")) {
+            while ((c = fgetc(f)) != '\n' && c != EOF);      /* el punto ya está en s */
+        } else if (ok && (linea[0] == 'g' || linea[0] == 'j') && linea[1] == '\0') {
+            for (int i = 0; i < s->n; i++)
+                if (k >= len || fscanf(f, "%lf", &r[k++]) != 1) { ok = 0; break; }
+            if (!ok) break;
+        } else { ok = 0; break; }
+    }
+    fclose(f);
+    return ok && k == len;
 }
 
 static void imprimir_resultado(const Sistema *s, const double *r, int jac)
@@ -416,9 +466,30 @@ int main(int argc, char **argv)
     double *out = malloc((size_t)len * sizeof(double));
     if (!ref || !out) { fprintf(stderr, "Sin memoria\n"); return 1; }
 
+    /* Con -c, si el resultado de esta función y estos puntos ya está
+       guardado, se lee y no se calcula otra vez.                     */
+    if (c.cache) {
+        double t0 = omp_get_wtime();
+        if (leer_resultado(c.cache, s, ref, len, c.jac)) {
+            double tl = omp_get_wtime() - t0;
+            imprimir_resultado(s, ref, c.jac);
+            printf("\nResultado leido de %s en %.3f ms: no se recalcula.\n", c.cache, tl * 1e3);
+            if (c.salida && guardar_resultado(c.salida, s, ref, c.jac))
+                printf("Resultado completo guardado en %s\n", c.salida);
+            free(ref); free(out); free(pot);
+            sistema_liberar(s);
+            return 0;
+        }
+        printf("\n%s no tiene el resultado de esta funcion: se calcula y se guarda.\n", c.cache);
+    }
+
+    double tc = omp_get_wtime();
     potencias_calcular(s, pot);
     evaluar(seq, s, pot, ref, paso);
+    tc = omp_get_wtime() - tc;
     imprimir_resultado(s, ref, c.jac);
+    if (c.cache && guardar_resultado(c.cache, s, ref, c.jac))
+        printf("Resultado calculado en %.3f ms y guardado en %s\n", tc * 1e3, c.cache);
     if (c.salida && guardar_resultado(c.salida, s, ref, c.jac))
         printf("Resultado completo guardado en %s\n", c.salida);
 
