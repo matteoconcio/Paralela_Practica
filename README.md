@@ -108,6 +108,19 @@ casos S (P = 12 y P = 120) y M (P = 12), y repite 3 veces el anidado con
 (incluye M y L con P = 1 para compararlos con las medidas de v3). Deja
 `resultados/puntos_<fecha>/` con un `resumen.txt` y un `.tar.gz`.
 
+### Medir el Jacobiano
+
+```bash
+nohup bash herramientas/medir_jacobiano.sh > jacobiano.log 2>&1 &
+```
+
+Desde la carpeta del código. Comprueba primero el sistema del enunciado y mide
+cuatro sistemas con casi el mismo trabajo total y distinto número de
+ecuaciones (2, 4, 12 y 120): las versiones de un nivel con 1 a 12 hilos y el
+anidado ecuaciones × variables con 12 hilos (3 ejecuciones sin afinidad y 3 con
+`OMP_PLACES=cores OMP_PROC_BIND=spread,close`). Deja
+`resultados/jacobiano_<fecha>/` con un `resumen.txt` y un `.tar.gz`.
+
 ## Estructura del repositorio
 
 | Ruta | Contenido |
@@ -117,6 +130,7 @@ casos S (P = 12 y P = 120) y M (P = 12), y repite 3 veces el anidado con
 | `medir_version.sh` | Batería de medida de una versión |
 | `herramientas/comparar_versiones.sh` | Mide dos versiones seguidas y resume la comparación |
 | `herramientas/medir_puntos.sh` | Medidas con varios puntos de evaluación (desde v4) |
+| `herramientas/medir_jacobiano.sh` | Medidas del Jacobiano con pocas y con muchas ecuaciones |
 | `mediciones/<fecha>_luna/` | Resultados guardados de cada medición en el servidor |
 | `prototipos/` | Primera implementación (evaluación en varios puntos), guardada como referencia; ver su README |
 
