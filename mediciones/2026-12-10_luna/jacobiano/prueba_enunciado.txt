@@ -1,0 +1,64 @@
+==============================================================
+ JACOBIANO | n = 3 variables, 3 ecuacion(es), 12 monomios en total
+ Entorno: 12 procesadores logicos, 12 hilos maximos
+==============================================================
+
+Funcion de partida:
+f1 = 3*x^2 + y*z + z + 3
+f2 = 2*x + y*z^3 + 2*x + 2
+f3 = 3*x*z + 8*y*z + z^2 - 3
+
+PASO 1. Derivadas parciales
+  df1/dx = 6*x
+  df1/dy = z
+  df1/dz = y + 1
+  df2/dx = 4
+  df2/dy = z^3
+  df2/dz = 3*y*z^2
+  df3/dx = 3*z
+  df3/dy = 8*z
+  df3/dz = 3*x + 8*y + 2*z
+
+PASO 2. Matriz Jacobiana (fila = ecuacion, columna = variable)
+  [ 6*x | z | y + 1 ]
+  [ 4 | z^3 | 3*y*z^2 ]
+  [ 3*z | 8*z | 3*x + 8*y + 2*z ]
+
+PASO 3. Evaluacion en el punto (1, 2, 3)
+  [          6          3          3 ]
+  [          4         27         54 ]
+  [          9         24         25 ]
+
+Tiempos: mediana de 1 repeticiones, 1000 calculos por medida
+Tiempo secuencial: 0.000188 s
+Chunk de static/dynamic/guided: 0 (el de OpenMP por defecto)
+
+  version          P  ext x int       T (s)   Speedup    Efic.    Overhead   Deseq     Error
+  secuencial       1   1x1     0.000188     1.000    1.000    0.000000    1.00   0.0e+00 OK
+
+  omp_basico       2   2x1     0.004123     0.046    0.023    0.008059    1.31   0.0e+00 OK
+  omp_basico       4   4x1     0.004171     0.045    0.011    0.016497    1.67   0.0e+00 OK
+
+  omp_collapse     2   2x1     0.004427     0.043    0.021    0.008666    1.14   0.0e+00 OK
+  omp_collapse     4   4x1     0.004413     0.043    0.011    0.017462    1.12   0.0e+00 OK
+
+  omp_sections     2   2x1     0.004333     0.043    0.022    0.008477    1.99   0.0e+00 OK
+  omp_sections     4   4x1     0.004460     0.042    0.011    0.017653    1.70   0.0e+00 OK
+
+  omp_static       2   2x1     0.005047     0.037    0.019    0.009906    1.00   0.0e+00 OK
+  omp_static       4   4x1     0.005398     0.035    0.009    0.021402    1.22   0.0e+00 OK
+
+  omp_dynamic      2   2x1     0.005513     0.034    0.017    0.010837    1.10   0.0e+00 OK
+  omp_dynamic      4   4x1     0.006921     0.027    0.007    0.027495    1.06   0.0e+00 OK
+
+  omp_guided       2   2x1     0.005107     0.037    0.018    0.010027    1.02   0.0e+00 OK
+  omp_guided       4   4x1     0.007506     0.025    0.006    0.029835    1.09   0.0e+00 OK
+
+  Paralelismo anidado omp_anidado (externo: ecuaciones, interno: variables)
+  omp_anidado      2   2x1     0.008729     0.022    0.011    0.017269    1.18   0.0e+00 OK
+  omp_anidado      2   1x2     0.107922     0.002    0.001    0.215656    1.27   0.0e+00 OK
+
+  omp_anidado      4   4x1     0.006920     0.027    0.007    0.027491    1.37   0.0e+00 OK
+  omp_anidado      4   2x2     0.082119     0.002    0.001    0.328286    1.45   0.0e+00 OK
+  omp_anidado      4   1x4     0.283326     0.001    0.000    1.133118    1.19   0.0e+00 OK
+
