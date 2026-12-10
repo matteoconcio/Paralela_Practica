@@ -28,14 +28,16 @@
      -csv f.csv   añade los resultados a un CSV
      -o f.txt     guarda en un fichero el resultado completo (gradiente
                   en cada punto o matriz Jacobiana), con 17 cifras
-     -c f.txt     caché del resultado: si f.txt ya tiene el resultado de
-                  la MISMA función y los MISMOS puntos, se lee y no se
-                  recalcula; si no, se calcula y se guarda en f.txt
+     -c f.txt     fichero donde se guarda el resultado (por defecto
+                  guardados/grad_<huella>.txt o guardados/jac_<huella>.txt)
+   El resultado se guarda SIEMPRE. Si ya está guardado el de la MISMA
+   función y los MISMOS puntos, se lee del fichero y no se recalcula.
      -v           muestra la carga detallada por hilo
    ================================================================== */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include "sistema.h"
 
 #define TOL 1e-9
@@ -87,7 +89,8 @@ typedef struct {
     int reps, iters, verbose;
     const char *csv;
     const char *salida;      /* -o: fichero con el resultado completo */
-    const char *cache;       /* -c: caché del resultado (se reutiliza)  */
+    const char *cache;       /* -c: fichero del resultado guardado (por
+                                defecto, en guardados/ con la huella)  */
     const char *sel;         /* -V: versiones elegidas (NULL = todas) */
 } Config;
 
@@ -466,30 +469,33 @@ int main(int argc, char **argv)
     double *out = malloc((size_t)len * sizeof(double));
     if (!ref || !out) { fprintf(stderr, "Sin memoria\n"); return 1; }
 
-    /* Con -c, si el resultado de esta función y estos puntos ya está
-       guardado, se lee y no se calcula otra vez.                     */
-    if (c.cache) {
-        double t0 = omp_get_wtime();
-        if (leer_resultado(c.cache, s, ref, len, c.jac)) {
-            double tl = omp_get_wtime() - t0;
-            imprimir_resultado(s, ref, c.jac);
-            printf("\nResultado leido de %s en %.3f ms: no se recalcula.\n", c.cache, tl * 1e3);
-            if (c.salida && guardar_resultado(c.salida, s, ref, c.jac))
-                printf("Resultado completo guardado en %s\n", c.salida);
-            free(ref); free(out); free(pot);
-            sistema_liberar(s);
-            return 0;
-        }
-        printf("\n%s no tiene el resultado de esta funcion: se calcula y se guarda.\n", c.cache);
+    /* El resultado se guarda siempre. Si el de esta función y estos
+       puntos ya está guardado (misma huella), se lee del fichero y no se
+       calcula otra vez; si no, se calcula y se guarda. Por defecto el
+       fichero va en guardados/ y su nombre lleva la huella, así cada
+       función tiene el suyo. Las medidas de tiempo de después calculan
+       igualmente, porque lo que miden es el cálculo.                  */
+    char ruta_def[64];
+    const char *ruta = c.cache;
+    if (!ruta) {
+        mkdir("guardados", 0755);                 /* si ya existe, no pasa nada */
+        snprintf(ruta_def, sizeof ruta_def, "guardados/%s_%016llx.txt",
+                 c.jac ? "jac" : "grad", huella(s, c.jac));
+        ruta = ruta_def;
     }
-
-    double tc = omp_get_wtime();
-    potencias_calcular(s, pot);
-    evaluar(seq, s, pot, ref, paso);
-    tc = omp_get_wtime() - tc;
-    imprimir_resultado(s, ref, c.jac);
-    if (c.cache && guardar_resultado(c.cache, s, ref, c.jac))
-        printf("Resultado calculado en %.3f ms y guardado en %s\n", tc * 1e3, c.cache);
+    potencias_calcular(s, pot);                   /* la usan también las medidas */
+    double t0 = omp_get_wtime();
+    if (leer_resultado(ruta, s, ref, len, c.jac)) {
+        double tl = omp_get_wtime() - t0;
+        imprimir_resultado(s, ref, c.jac);
+        printf("\nResultado leido de %s en %.3f ms: no se recalcula.\n", ruta, tl * 1e3);
+    } else {
+        evaluar(seq, s, pot, ref, paso);
+        double tc = omp_get_wtime() - t0;
+        imprimir_resultado(s, ref, c.jac);
+        if (guardar_resultado(ruta, s, ref, c.jac))
+            printf("\nResultado calculado en %.3f ms y guardado en %s\n", tc * 1e3, ruta);
+    }
     if (c.salida && guardar_resultado(c.salida, s, ref, c.jac))
         printf("Resultado completo guardado en %s\n", c.salida);
 
