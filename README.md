@@ -39,6 +39,15 @@ versiones paralelas se comprueban contra ese resultado. Las medidas de tiempo
 siguen calculando, porque lo que miden es el cálculo. Para obligar a
 recalcularlo todo, basta con borrar la carpeta `guardados/`.
 
+**El resultado también se guarda en memoria.** Dentro de una ejecución, el
+gradiente (o Jacobiano) de cada punto se guarda en la propia estructura de la
+función (`s->res`, con `s->hecho[p]` para saber qué puntos ya están). La
+función `resultado_punto()` lo calcula la primera vez que se pide y las
+siguientes lo devuelve sin calcular: mostrarlo, guardarlo en fichero y
+comprobar cada versión paralela lo leen de memoria. Al terminar, el programa
+dice cuántos puntos calculó y cuántas veces los reutilizó. Si cambian los
+puntos, lo guardado se descarta.
+
 | Opción | Significado | Por defecto |
 | --- | --- | --- |
 | `-p 1,2,4` | Lista de números de hilos | `1,2,4,6,8,12` |

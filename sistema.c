@@ -29,13 +29,15 @@ Sistema *sistema_crear(int n, int neq, int M)
     s->coef = xmalloc((size_t)M * sizeof(double));
     s->expo = xmalloc((size_t)M * n * sizeof(int));
     s->x    = xmalloc((size_t)n * sizeof(double));
+    s->res = NULL; s->hecho = NULL; s->calculados = s->reutilizados = 0;
     return s;
 }
 
 void sistema_liberar(Sistema *s)
 {
     if (!s) return;
-    free(s->ini); free(s->coef); free(s->expo); free(s->x); free(s);
+    free(s->ini); free(s->coef); free(s->expo); free(s->x);
+    free(s->res); free(s->hecho); free(s);
 }
 
 static void calcular_maxe(Sistema *s)
@@ -181,6 +183,50 @@ void sistema_puntos(Sistema *s, int P)
             s->x[q] = 0.5 + rand() / (double)RAND_MAX;
     }
     s->P = P;
+    /* los puntos han cambiado: lo guardado en memoria ya no vale */
+    free(s->res); free(s->hecho); s->res = NULL; s->hecho = NULL;
+}
+
+/* ================ RESULTADO GUARDADO EN MEMORIA ===================
+   El gradiente (o Jacobiano) de cada punto se calcula una sola vez y
+   se guarda en s->res; s->hecho[p] indica si el del punto p ya está.
+   Cualquier uso posterior (mostrarlo, guardarlo en fichero, comprobar
+   las versiones paralelas) lo lee de memoria sin volver a calcularlo.
+   Las medidas de tiempo no pasan por aquí: miden el cálculo.        */
+double *resultado_memoria(Sistema *s)
+{
+    if (!s->res) {
+        s->res   = xmalloc((size_t)s->P * s->neq * s->n * sizeof(double));
+        s->hecho = calloc((size_t)s->P, 1);
+        if (!s->hecho) { fprintf(stderr, "Sin memoria\n"); exit(1); }
+    }
+    return s->res;
+}
+
+const double *resultado_punto(Sistema *s, const double *pot, int p)
+{
+    const size_t paso = (size_t)s->neq * s->n;
+    double *r = resultado_memoria(s) + (size_t)p * paso;
+    if (s->hecho[p]) { s->reutilizados++; return r; }
+    const double *pp = pot + (size_t)p * potencias_tam(s);   /* tabla del punto p */
+    for (int e = 0; e < s->neq; e++)          /* con neq = 1, el gradiente */
+        for (int j = 0; j < s->n; j++)
+            r[(size_t)e * s->n + j] = derivada_parcial(s, pp, s->ini[e], s->ini[e + 1], j);
+    s->hecho[p] = 1;
+    s->calculados++;
+    return r;
+}
+
+const double *resultado_todo(Sistema *s, const double *pot)
+{
+    for (int p = 0; p < s->P; p++) resultado_punto(s, pot, p);
+    return s->res;
+}
+
+void resultado_cargar(Sistema *s)
+{
+    resultado_memoria(s);
+    for (int p = 0; p < s->P; p++) s->hecho[p] = 1;
 }
 
 /* ====================== POTENCIAS DE LOS PUNTOS ==================== */

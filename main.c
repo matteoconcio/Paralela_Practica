@@ -465,9 +465,11 @@ int main(int argc, char **argv)
 
     /* ---------- PASO 3: evaluación secuencial = referencia ---------- */
     double *pot = potencias_crear(s);
-    double *ref = malloc((size_t)len * sizeof(double));
     double *out = malloc((size_t)len * sizeof(double));
-    if (!ref || !out) { fprintf(stderr, "Sin memoria\n"); return 1; }
+    if (!out) { fprintf(stderr, "Sin memoria\n"); return 1; }
+    /* ref apunta al resultado guardado en memoria dentro de s (s->res):
+       se rellena una sola vez, desde el fichero o calculándolo.       */
+    const double *ref = resultado_memoria(s);
 
     /* El resultado se guarda siempre. Si el de esta función y estos
        puntos ya está guardado (misma huella), se lee del fichero y no se
@@ -485,12 +487,13 @@ int main(int argc, char **argv)
     }
     potencias_calcular(s, pot);                   /* la usan también las medidas */
     double t0 = omp_get_wtime();
-    if (leer_resultado(ruta, s, ref, len, c.jac)) {
+    if (leer_resultado(ruta, s, resultado_memoria(s), len, c.jac)) {
+        resultado_cargar(s);
         double tl = omp_get_wtime() - t0;
         imprimir_resultado(s, ref, c.jac);
         printf("\nResultado leido de %s en %.3f ms: no se recalcula.\n", ruta, tl * 1e3);
     } else {
-        evaluar(seq, s, pot, ref, paso);
+        resultado_todo(s, pot);                   /* lo calcula y lo deja en memoria */
         double tc = omp_get_wtime() - t0;
         imprimir_resultado(s, ref, c.jac);
         if (guardar_resultado(ruta, s, ref, c.jac))
@@ -534,7 +537,7 @@ int main(int argc, char **argv)
             double Tp = medir(&vers[v], s, pot, out, paso, iters, c.reps);
             potencias_calcular(s, pot);
             evaluar(&vers[v], s, pot, out, paso);
-            double err = error_rel_max(ref, out, len);
+            double err = error_rel_max(resultado_todo(s, pot), out, len);
             double des = medir_carga(&vers[v], s, pot, out, paso, iters, p, c.verbose);
             fila(csv, &c, s, vers[v].nombre, p, 1, Ts, Tp, des, err);
         }
@@ -559,7 +562,7 @@ int main(int argc, char **argv)
                 double Tp = medir(fa, s, pot, out, paso, iters, c.reps);
                 potencias_calcular(s, pot);
                 evaluar(fa, s, pot, out, paso);
-                double err = error_rel_max(ref, out, len);
+                double err = error_rel_max(resultado_todo(s, pot), out, len);
                 /* v2: la carga se mide en TODOS los hilos (externos x internos) */
                 double des = medir_carga(fa, s, pot, out, paso, iters, g_p_ext * g_p_int, c.verbose);
                 fila(csv, &c, s, fa->nombre, g_p_ext, g_p_int, Ts, Tp, des, err);
@@ -570,7 +573,9 @@ int main(int argc, char **argv)
     omp_set_max_active_levels(1);
 
     if (csv) { fclose(csv); printf("Resultados anadidos a %s\n", c.csv); }
-    free(ref); free(out); free(pot);
+    printf("Resultado en memoria: %ld punto(s) calculado(s) y %ld lectura(s) sin recalcular.\n",
+           s->calculados, s->reutilizados);
+    free(out); free(pot);
     sistema_liberar(s);
     return 0;
 }

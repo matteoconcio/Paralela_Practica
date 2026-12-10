@@ -29,6 +29,11 @@ typedef struct {
     double *coef;   /* [M]                              */
     int    *expo;   /* [M*n]                            */
     double *x;      /* [P*n] puntos de evaluación       */
+    /* Resultado guardado en memoria: cada punto se calcula una sola vez
+       y después se lee de aquí (ver resultado_punto() en sistema.c).  */
+    double *res;    /* [P*neq*n] gradiente o Jacobiano de cada punto */
+    char   *hecho;  /* [P] 1 si el resultado del punto p ya está     */
+    long    calculados, reutilizados;   /* cuántas veces de cada     */
 } Sistema;
 
 /* ---------------- creación / lectura / impresión ---------------- */
@@ -37,6 +42,17 @@ Sistema *sistema_leer(const char *fichero);
 Sistema *sistema_aleatorio(int n, int neq, int k, double densidad, unsigned semilla);
 void     sistema_puntos(Sistema *s, int P);   /* deja P puntos (los nuevos, con rand) */
 void     sistema_liberar(Sistema *s);
+
+/* ---------------- resultado guardado en memoria ------------------
+   resultado_punto(): devuelve el gradiente (o Jacobiano) del punto p.
+   La primera vez lo calcula con el núcleo secuencial y lo guarda en
+   s->res; las siguientes lo devuelve sin calcular. resultado_todo():
+   lo mismo para todos los puntos. resultado_cargar(): marca como
+   hechos los P puntos cuando el resultado se ha leído de un fichero. */
+const double *resultado_punto(Sistema *s, const double *pot, int p);
+const double *resultado_todo(Sistema *s, const double *pot);
+double       *resultado_memoria(Sistema *s);   /* zona donde se guarda  */
+void          resultado_cargar(Sistema *s);
 
 void imprimir_sistema(const Sistema *s);      /* la función de partida   */
 void imprimir_derivadas(const Sistema *s);    /* PASO 1 y PASO 2         */
