@@ -190,8 +190,8 @@ void sistema_puntos(Sistema *s, int P)
 /* ================ RESULTADO GUARDADO EN MEMORIA ===================
    El gradiente (o Jacobiano) de cada punto se calcula una sola vez y
    se guarda en s->res; s->hecho[p] indica si el del punto p ya está.
-   Cualquier uso posterior (mostrarlo, guardarlo en fichero, comprobar
-   las versiones paralelas) lo lee de memoria sin volver a calcularlo.
+   Cualquier uso posterior (mostrarlo o comprobar las versiones
+   paralelas) lo lee de memoria sin volver a calcularlo.
    Las medidas de tiempo no pasan por aquí: miden el cálculo.        */
 double *resultado_memoria(Sistema *s)
 {
