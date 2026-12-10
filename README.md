@@ -21,12 +21,19 @@ make clean
 ./pp jac  -f sistema_ejemplo.txt         # Jacobiano de un sistema leído de fichero
 ./pp jac  -r 100 10 500                  # sistema aleatorio: 10 ecuaciones de 500 monomios
 ./pp grad -f ejemplo.txt -o grad.txt     # además guarda el gradiente completo en grad.txt
+./pp grad -f ejemplo.txt -c grad.txt     # si grad.txt ya tiene este resultado, lo lee y no lo recalcula
 ```
 
 Con `-o` el resultado de la versión secuencial (la referencia, con la que se
 comparan todas las paralelas) se guarda entero en un fichero de texto: el
-gradiente de cada punto (líneas `x` y `g`) o la matriz Jacobiana (una fila por
-ecuación). En pantalla solo se muestran las primeras componentes.
+gradiente de cada punto (líneas `x` y `g`) o la matriz Jacobiana (líneas `j`,
+una por ecuación). En pantalla solo se muestran las primeras componentes.
+
+Con `-c` el fichero funciona como caché: el programa calcula una huella de la
+función y de los puntos (coeficientes, exponentes y coordenadas). Si el fichero
+tiene un resultado con la misma huella, lo lee, lo muestra y termina sin
+calcular nada. Si no existe, es de otra función o está incompleto, calcula el
+resultado y lo guarda para la próxima vez. Las medidas de tiempo no usan `-c`.
 
 | Opción | Significado | Por defecto |
 | --- | --- | --- |
@@ -40,6 +47,7 @@ ecuación). En pantalla solo se muestran las primeras componentes.
 | `-s 1` | Semilla (modo aleatorio) | 1 |
 | `-csv f.csv` | Añade los resultados a un CSV | — |
 | `-o f.txt` | Guarda el resultado completo (gradiente en cada punto o matriz Jacobiana) con 17 cifras | — |
+| `-c f.txt` | Caché: reutiliza el resultado guardado si es de la misma función y los mismos puntos; si no, lo calcula y lo guarda | — |
 | `-v` | Muestra la carga de cada hilo | — |
 
 Versiones: `omp_basico`, `omp_collapse`, `omp_sections`, `omp_static`,
