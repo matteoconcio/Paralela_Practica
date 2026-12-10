@@ -20,24 +20,16 @@ make clean
 ./pp grad -r 50 200 -P 120               # la misma clase de función, evaluada en 120 puntos
 ./pp jac  -f sistema_ejemplo.txt         # Jacobiano de un sistema leído de fichero
 ./pp jac  -r 100 10 500                  # sistema aleatorio: 10 ecuaciones de 500 monomios
-./pp grad -f ejemplo.txt -o grad.txt     # además guarda el gradiente completo en grad.txt
-./pp grad -f ejemplo.txt -c grad.txt     # el resultado se guarda en grad.txt en vez de en guardados/
 ```
 
-Con `-o` el resultado de la versión secuencial (la referencia, con la que se
-comparan todas las paralelas) se guarda entero en un fichero de texto: el
-gradiente de cada punto (líneas `x` y `g`) o la matriz Jacobiana (líneas `j`,
-una por ecuación). En pantalla solo se muestran las primeras componentes.
-
-**El resultado se guarda siempre.** El programa calcula una huella de la
-función y de los puntos (coeficientes, exponentes y coordenadas) y guarda el
-resultado en `guardados/grad_<huella>.txt` o `guardados/jac_<huella>.txt`, o
-en el fichero que se indique con `-c`. Si ese fichero ya tiene el resultado de
-la misma función y los mismos puntos, lo lee y no lo calcula otra vez; si no
-existe, es de otra función o está incompleto, lo calcula y lo guarda. Las
-versiones paralelas se comprueban contra ese resultado. Las medidas de tiempo
-siguen calculando, porque lo que miden es el cálculo. Para obligar a
-recalcularlo todo, basta con borrar la carpeta `guardados/`.
+**El resultado se guarda en memoria, no en ficheros.** Dentro de una ejecución, el
+gradiente (o Jacobiano) de cada punto se guarda en la propia estructura de la
+función (`s->res`, con `s->hecho[p]` para saber qué puntos ya están). La
+función `resultado_punto()` lo calcula la primera vez que se pide y las
+siguientes lo devuelve sin calcular: mostrarlo y
+comprobar cada versión paralela lo leen de memoria. Al terminar, el programa
+dice cuántos puntos calculó y cuántas veces los reutilizó. Si cambian los
+puntos, lo guardado se descarta.
 
 | Opción | Significado | Por defecto |
 | --- | --- | --- |
@@ -50,8 +42,6 @@ recalcularlo todo, basta con borrar la carpeta `guardados/`.
 | `-d 0.5` | Densidad de exponentes no nulos (modo aleatorio) | 0.5 |
 | `-s 1` | Semilla (modo aleatorio) | 1 |
 | `-csv f.csv` | Añade los resultados a un CSV | — |
-| `-o f.txt` | Guarda el resultado completo (gradiente en cada punto o matriz Jacobiana) con 17 cifras | — |
-| `-c f.txt` | Fichero donde se guarda (y de donde se reutiliza) el resultado | `guardados/<tipo>_<huella>.txt` |
 | `-v` | Muestra la carga de cada hilo | — |
 
 Versiones: `omp_basico`, `omp_collapse`, `omp_sections`, `omp_static`,
@@ -151,7 +141,6 @@ anidado ecuaciones × variables con 12 hilos (3 ejecuciones sin afinidad y 3 con
 | `herramientas/medir_puntos.sh` | Medidas con varios puntos de evaluación (desde v4) |
 | `herramientas/medir_jacobiano.sh` | Medidas del Jacobiano con pocas y con muchas ecuaciones |
 | `mediciones/<fecha>_luna/` | Resultados guardados de cada medición en el servidor |
-| `guardados/` | Resultados guardados por el programa (no se suben al repositorio) |
 | `prototipos/` | Primera implementación (evaluación en varios puntos), guardada como referencia; ver su README |
 
 ## Mediciones

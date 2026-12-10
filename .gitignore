@@ -11,5 +11,3 @@ info_servidor.txt
 # ...salvo las mediciones guardadas a propósito
 !mediciones/**/*.csv
 
-# Resultados guardados por el programa (se reutilizan entre ejecuciones)
-guardados/

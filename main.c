@@ -26,18 +26,13 @@
      -d 0.5       densidad de exponentes no nulos (aleatorio)
      -s 1         semilla (aleatorio)
      -csv f.csv   añade los resultados a un CSV
-     -o f.txt     guarda en un fichero el resultado completo (gradiente
-                  en cada punto o matriz Jacobiana), con 17 cifras
-     -c f.txt     fichero donde se guarda el resultado (por defecto
-                  guardados/grad_<huella>.txt o guardados/jac_<huella>.txt)
-   El resultado se guarda SIEMPRE. Si ya está guardado el de la MISMA
-   función y los MISMOS puntos, se lee del fichero y no se recalcula.
+   El resultado (gradiente o Jacobiano) se guarda en memoria: cada punto
+   se calcula una vez y después se lee de memoria (ver sistema.c).
      -v           muestra la carga detallada por hilo
    ================================================================== */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 #include "sistema.h"
 
 #define TOL 1e-9
@@ -88,9 +83,6 @@ typedef struct {
     int P, P_dado;           /* -P: puntos de evaluación (v4)  */
     int reps, iters, verbose;
     const char *csv;
-    const char *salida;      /* -o: fichero con el resultado completo */
-    const char *cache;       /* -c: fichero del resultado guardado (por
-                                defecto, en guardados/ con la huella)  */
     const char *sel;         /* -V: versiones elegidas (NULL = todas) */
 } Config;
 
@@ -101,7 +93,7 @@ static void uso(void)
         "Uso: ./pp grad (-f fichero | -r N M)      [opciones]\n"
         "     ./pp jac  (-f fichero | -r N NEQ K)  [opciones]\n"
         "Opciones: -p 1,2,4,6,8,12  -P 1  -V omp_basico,...  -ch 0  -R 5  -it 0  -d 0.5  -s 1\n"
-        "          -csv res.csv  -o resultado.txt  -c cache.txt  -v\n");
+        "          -csv res.csv  -v\n");
     exit(1);
 }
 
@@ -134,8 +126,6 @@ static Config leer_args(int argc, char **argv)
         else if (!strcmp(argv[a], "-d")   && a + 1 < argc) c.densidad = atof(argv[++a]);
         else if (!strcmp(argv[a], "-s")   && a + 1 < argc) c.semilla  = (unsigned)atoi(argv[++a]);
         else if (!strcmp(argv[a], "-csv") && a + 1 < argc) c.csv      = argv[++a];
-        else if (!strcmp(argv[a], "-o")   && a + 1 < argc) c.salida   = argv[++a];
-        else if (!strcmp(argv[a], "-c")   && a + 1 < argc) c.cache    = argv[++a];
         else if (!strcmp(argv[a], "-V")   && a + 1 < argc) c.sel      = argv[++a];
         else if (!strcmp(argv[a], "-ch")  && a + 1 < argc) g_chunk    = atoi(argv[++a]);
         else if (!strcmp(argv[a], "-P")   && a + 1 < argc) { c.P = atoi(argv[++a]); c.P_dado = 1; }
@@ -308,85 +298,6 @@ static void imprimir_vector(const double *v, int n)   /* (a, b, c, ...) */
     printf("%s)", n > mv ? ", ..." : "");
 }
 
-/* ---------------- GUARDAR Y REUTILIZAR EL RESULTADO ----------------
-   Huella de la función y de los puntos (FNV-1a de 64 bits sobre todos
-   sus datos). Si cambia un coeficiente, un exponente o un punto, la
-   huella cambia y el resultado guardado deja de valer.               */
-static unsigned long long huella_datos(unsigned long long h, const void *d, size_t len)
-{
-    const unsigned char *b = d;
-    for (size_t i = 0; i < len; i++) { h ^= b[i]; h *= 1099511628211ULL; }
-    return h;
-}
-
-static unsigned long long huella(const Sistema *s, int jac)
-{
-    unsigned long long h = 14695981039346656037ULL;
-    int cab[5] = {jac, s->n, s->neq, s->M, s->P};
-    h = huella_datos(h, cab, sizeof cab);
-    h = huella_datos(h, s->ini,  (size_t)(s->neq + 1) * sizeof(int));
-    h = huella_datos(h, s->coef, (size_t)s->M * sizeof(double));
-    h = huella_datos(h, s->expo, (size_t)s->M * s->n * sizeof(int));
-    h = huella_datos(h, s->x,    (size_t)s->P * s->n * sizeof(double));
-    return h;
-}
-
-/* Guarda el resultado completo (no solo lo que cabe en pantalla).
-   Línea 'huella', y después: gradiente, por cada punto una línea 'x'
-   con el punto y una 'g' con el gradiente; Jacobiano, la línea 'x' y
-   una línea 'j' por ecuación. 17 cifras: un double se lee igual.    */
-static int guardar_resultado(const char *ruta, const Sistema *s,
-                             const double *r, int jac)
-{
-    FILE *f = fopen(ruta, "w");
-    if (!f) { perror(ruta); return 0; }
-    if (!jac) fprintf(f, "# gradiente: %d variables, %d monomios, %d puntos\n", s->n, s->M, s->P);
-    else      fprintf(f, "# jacobiano: %d ecuaciones x %d variables\n", s->neq, s->n);
-    fprintf(f, "huella %016llx\n", huella(s, jac));
-    for (int p = 0; p < s->P; p++) {
-        fprintf(f, "x");
-        for (int i = 0; i < s->n; i++) fprintf(f, " %.17g", s->x[(size_t)p * s->n + i]);
-        fprintf(f, "\n");
-        const int filas = jac ? s->neq : 1;
-        for (int e = 0; e < filas; e++) {
-            const double *fila = r + ((size_t)p * filas + e) * s->n;
-            fprintf(f, "%c", jac ? 'j' : 'g');
-            for (int i = 0; i < s->n; i++) fprintf(f, " %.17g", fila[i]);
-            fprintf(f, "\n");
-        }
-    }
-    fclose(f);
-    return 1;
-}
-
-/* Lee un resultado guardado. Devuelve 1 solo si el fichero existe,
-   su huella es la de esta función y estos puntos, y trae los 'len'
-   valores; en cualquier otro caso devuelve 0 y hay que calcular.   */
-static int leer_resultado(const char *ruta, const Sistema *s,
-                          double *r, int len, int jac)
-{
-    FILE *f = fopen(ruta, "r");
-    if (!f) return 0;
-    char linea[64];
-    unsigned long long h = 0;
-    int ok = 0, k = 0, c;
-    while (fscanf(f, "%63s", linea) == 1) {
-        if (linea[0] == '#') { while ((c = fgetc(f)) != '\n' && c != EOF); continue; }
-        if (!strcmp(linea, "huella")) {
-            ok = fscanf(f, "%llx", &h) == 1 && h == huella(s, jac);
-            if (!ok) break;
-        } else if (!strcmp(linea, "x")) {
-            while ((c = fgetc(f)) != '\n' && c != EOF);      /* el punto ya está en s */
-        } else if (ok && (linea[0] == 'g' || linea[0] == 'j') && linea[1] == '\0') {
-            for (int i = 0; i < s->n; i++)
-                if (k >= len || fscanf(f, "%lf", &r[k++]) != 1) { ok = 0; break; }
-            if (!ok) break;
-        } else { ok = 0; break; }
-    }
-    fclose(f);
-    return ok && k == len;
-}
-
 static void imprimir_resultado(const Sistema *s, const double *r, int jac)
 {
     int mv = s->n < 10 ? s->n : 10;
@@ -465,39 +376,21 @@ int main(int argc, char **argv)
 
     /* ---------- PASO 3: evaluación secuencial = referencia ---------- */
     double *pot = potencias_crear(s);
-    double *ref = malloc((size_t)len * sizeof(double));
     double *out = malloc((size_t)len * sizeof(double));
-    if (!ref || !out) { fprintf(stderr, "Sin memoria\n"); return 1; }
+    if (!out) { fprintf(stderr, "Sin memoria\n"); return 1; }
+    /* ref apunta al resultado guardado en memoria dentro de s (s->res) */
+    const double *ref = resultado_memoria(s);
 
-    /* El resultado se guarda siempre. Si el de esta función y estos
-       puntos ya está guardado (misma huella), se lee del fichero y no se
-       calcula otra vez; si no, se calcula y se guarda. Por defecto el
-       fichero va en guardados/ y su nombre lleva la huella, así cada
-       función tiene el suyo. Las medidas de tiempo de después calculan
-       igualmente, porque lo que miden es el cálculo.                  */
-    char ruta_def[64];
-    const char *ruta = c.cache;
-    if (!ruta) {
-        mkdir("guardados", 0755);                 /* si ya existe, no pasa nada */
-        snprintf(ruta_def, sizeof ruta_def, "guardados/%s_%016llx.txt",
-                 c.jac ? "jac" : "grad", huella(s, c.jac));
-        ruta = ruta_def;
-    }
+    /* El resultado se calcula una sola vez y queda en memoria (s->res):
+       mostrarlo y comprobar cada versión paralela lo leen de ahí.
+       Las medidas de tiempo de después calculan igualmente, porque lo
+       que miden es el cálculo.                                       */
     potencias_calcular(s, pot);                   /* la usan también las medidas */
     double t0 = omp_get_wtime();
-    if (leer_resultado(ruta, s, ref, len, c.jac)) {
-        double tl = omp_get_wtime() - t0;
-        imprimir_resultado(s, ref, c.jac);
-        printf("\nResultado leido de %s en %.3f ms: no se recalcula.\n", ruta, tl * 1e3);
-    } else {
-        evaluar(seq, s, pot, ref, paso);
-        double tc = omp_get_wtime() - t0;
-        imprimir_resultado(s, ref, c.jac);
-        if (guardar_resultado(ruta, s, ref, c.jac))
-            printf("\nResultado calculado en %.3f ms y guardado en %s\n", tc * 1e3, ruta);
-    }
-    if (c.salida && guardar_resultado(c.salida, s, ref, c.jac))
-        printf("Resultado completo guardado en %s\n", c.salida);
+    resultado_todo(s, pot);
+    double tc = omp_get_wtime() - t0;
+    imprimir_resultado(s, ref, c.jac);
+    printf("\nResultado calculado en %.3f ms y guardado en memoria.\n", tc * 1e3);
 
     /* ---------- calibrar iteraciones ---------- */
     int iters = c.iters;
@@ -534,7 +427,7 @@ int main(int argc, char **argv)
             double Tp = medir(&vers[v], s, pot, out, paso, iters, c.reps);
             potencias_calcular(s, pot);
             evaluar(&vers[v], s, pot, out, paso);
-            double err = error_rel_max(ref, out, len);
+            double err = error_rel_max(resultado_todo(s, pot), out, len);
             double des = medir_carga(&vers[v], s, pot, out, paso, iters, p, c.verbose);
             fila(csv, &c, s, vers[v].nombre, p, 1, Ts, Tp, des, err);
         }
@@ -559,7 +452,7 @@ int main(int argc, char **argv)
                 double Tp = medir(fa, s, pot, out, paso, iters, c.reps);
                 potencias_calcular(s, pot);
                 evaluar(fa, s, pot, out, paso);
-                double err = error_rel_max(ref, out, len);
+                double err = error_rel_max(resultado_todo(s, pot), out, len);
                 /* v2: la carga se mide en TODOS los hilos (externos x internos) */
                 double des = medir_carga(fa, s, pot, out, paso, iters, g_p_ext * g_p_int, c.verbose);
                 fila(csv, &c, s, fa->nombre, g_p_ext, g_p_int, Ts, Tp, des, err);
@@ -570,7 +463,9 @@ int main(int argc, char **argv)
     omp_set_max_active_levels(1);
 
     if (csv) { fclose(csv); printf("Resultados anadidos a %s\n", c.csv); }
-    free(ref); free(out); free(pot);
+    printf("Resultado en memoria: %ld punto(s) calculado(s) y %ld lectura(s) sin recalcular.\n",
+           s->calculados, s->reutilizados);
+    free(out); free(pot);
     sistema_liberar(s);
     return 0;
 }
