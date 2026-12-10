@@ -26,6 +26,8 @@
      -d 0.5       densidad de exponentes no nulos (aleatorio)
      -s 1         semilla (aleatorio)
      -csv f.csv   añade los resultados a un CSV
+     -o f.txt     guarda en un fichero el resultado completo (gradiente
+                  en cada punto o matriz Jacobiana), con 17 cifras
      -v           muestra la carga detallada por hilo
    ================================================================== */
 #include <stdio.h>
@@ -81,6 +83,7 @@ typedef struct {
     int P, P_dado;           /* -P: puntos de evaluación (v4)  */
     int reps, iters, verbose;
     const char *csv;
+    const char *salida;      /* -o: fichero con el resultado completo */
     const char *sel;         /* -V: versiones elegidas (NULL = todas) */
 } Config;
 
@@ -91,7 +94,7 @@ static void uso(void)
         "Uso: ./pp grad (-f fichero | -r N M)      [opciones]\n"
         "     ./pp jac  (-f fichero | -r N NEQ K)  [opciones]\n"
         "Opciones: -p 1,2,4,6,8,12  -P 1  -V omp_basico,...  -ch 0  -R 5  -it 0  -d 0.5  -s 1\n"
-        "          -csv res.csv  -v\n");
+        "          -csv res.csv  -o resultado.txt  -v\n");
     exit(1);
 }
 
@@ -124,6 +127,7 @@ static Config leer_args(int argc, char **argv)
         else if (!strcmp(argv[a], "-d")   && a + 1 < argc) c.densidad = atof(argv[++a]);
         else if (!strcmp(argv[a], "-s")   && a + 1 < argc) c.semilla  = (unsigned)atoi(argv[++a]);
         else if (!strcmp(argv[a], "-csv") && a + 1 < argc) c.csv      = argv[++a];
+        else if (!strcmp(argv[a], "-o")   && a + 1 < argc) c.salida   = argv[++a];
         else if (!strcmp(argv[a], "-V")   && a + 1 < argc) c.sel      = argv[++a];
         else if (!strcmp(argv[a], "-ch")  && a + 1 < argc) g_chunk    = atoi(argv[++a]);
         else if (!strcmp(argv[a], "-P")   && a + 1 < argc) { c.P = atoi(argv[++a]); c.P_dado = 1; }
@@ -296,6 +300,40 @@ static void imprimir_vector(const double *v, int n)   /* (a, b, c, ...) */
     printf("%s)", n > mv ? ", ..." : "");
 }
 
+/* Guarda el resultado completo (no solo lo que cabe en pantalla) para
+   poder consultarlo o compararlo después. Gradiente: por cada punto,
+   una línea con el punto y otra con el gradiente. Jacobiano: una fila
+   por ecuación. 17 cifras significativas: un double se lee igual.   */
+static int guardar_resultado(const char *ruta, const Sistema *s,
+                             const double *r, int jac)
+{
+    FILE *f = fopen(ruta, "w");
+    if (!f) { perror(ruta); return 0; }
+    if (!jac) {
+        fprintf(f, "# gradiente: %d variables, %d monomios, %d puntos\n", s->n, s->M, s->P);
+        fprintf(f, "# por cada punto: linea 'x' con el punto y linea 'g' con el gradiente\n");
+        for (int p = 0; p < s->P; p++) {
+            fprintf(f, "x");
+            for (int i = 0; i < s->n; i++) fprintf(f, " %.17g", s->x[(size_t)p * s->n + i]);
+            fprintf(f, "\ng");
+            for (int i = 0; i < s->n; i++) fprintf(f, " %.17g", r[(size_t)p * s->n + i]);
+            fprintf(f, "\n");
+        }
+    } else {
+        fprintf(f, "# jacobiano: %d ecuaciones x %d variables\n", s->neq, s->n);
+        fprintf(f, "x");
+        for (int i = 0; i < s->n; i++) fprintf(f, " %.17g", s->x[i]);
+        fprintf(f, "\n# fila e = derivadas de la ecuacion e respecto a x1 ... xn\n");
+        for (int e = 0; e < s->neq; e++) {
+            for (int j = 0; j < s->n; j++)
+                fprintf(f, "%s%.17g", j ? " " : "", r[(size_t)e * s->n + j]);
+            fprintf(f, "\n");
+        }
+    }
+    fclose(f);
+    return 1;
+}
+
 static void imprimir_resultado(const Sistema *s, const double *r, int jac)
 {
     int mv = s->n < 10 ? s->n : 10;
@@ -381,6 +419,8 @@ int main(int argc, char **argv)
     potencias_calcular(s, pot);
     evaluar(seq, s, pot, ref, paso);
     imprimir_resultado(s, ref, c.jac);
+    if (c.salida && guardar_resultado(c.salida, s, ref, c.jac))
+        printf("Resultado completo guardado en %s\n", c.salida);
 
     /* ---------- calibrar iteraciones ---------- */
     int iters = c.iters;

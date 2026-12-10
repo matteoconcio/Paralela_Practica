@@ -20,7 +20,13 @@ make clean
 ./pp grad -r 50 200 -P 120               # la misma clase de función, evaluada en 120 puntos
 ./pp jac  -f sistema_ejemplo.txt         # Jacobiano de un sistema leído de fichero
 ./pp jac  -r 100 10 500                  # sistema aleatorio: 10 ecuaciones de 500 monomios
+./pp grad -f ejemplo.txt -o grad.txt     # además guarda el gradiente completo en grad.txt
 ```
+
+Con `-o` el resultado de la versión secuencial (la referencia, con la que se
+comparan todas las paralelas) se guarda entero en un fichero de texto: el
+gradiente de cada punto (líneas `x` y `g`) o la matriz Jacobiana (una fila por
+ecuación). En pantalla solo se muestran las primeras componentes.
 
 | Opción | Significado | Por defecto |
 | --- | --- | --- |
@@ -33,6 +39,7 @@ make clean
 | `-d 0.5` | Densidad de exponentes no nulos (modo aleatorio) | 0.5 |
 | `-s 1` | Semilla (modo aleatorio) | 1 |
 | `-csv f.csv` | Añade los resultados a un CSV | — |
+| `-o f.txt` | Guarda el resultado completo (gradiente en cada punto o matriz Jacobiana) con 17 cifras | — |
 | `-v` | Muestra la carga de cada hilo | — |
 
 Versiones: `omp_basico`, `omp_collapse`, `omp_sections`, `omp_static`,
