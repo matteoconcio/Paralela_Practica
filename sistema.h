@@ -47,12 +47,10 @@ void     sistema_liberar(Sistema *s);
    resultado_punto(): devuelve el gradiente (o Jacobiano) del punto p.
    La primera vez lo calcula con el núcleo secuencial y lo guarda en
    s->res; las siguientes lo devuelve sin calcular. resultado_todo():
-   lo mismo para todos los puntos. resultado_cargar(): marca como
-   hechos los P puntos cuando el resultado se ha leído de un fichero. */
+   lo mismo para todos los puntos. No se guarda en ningún fichero.  */
 const double *resultado_punto(Sistema *s, const double *pot, int p);
 const double *resultado_todo(Sistema *s, const double *pot);
 double       *resultado_memoria(Sistema *s);   /* zona donde se guarda  */
-void          resultado_cargar(Sistema *s);
 
 void imprimir_sistema(const Sistema *s);      /* la función de partida   */
 void imprimir_derivadas(const Sistema *s);    /* PASO 1 y PASO 2         */

@@ -223,12 +223,6 @@ const double *resultado_todo(Sistema *s, const double *pot)
     return s->res;
 }
 
-void resultado_cargar(Sistema *s)
-{
-    resultado_memoria(s);
-    for (int p = 0; p < s->P; p++) s->hecho[p] = 1;
-}
-
 /* ====================== POTENCIAS DE LOS PUNTOS ==================== */
 double *potencias_crear(const Sistema *s)
 {
