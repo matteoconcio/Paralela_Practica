@@ -1,0 +1,11 @@
+J2 inicio:  16:35:59 up 119 days, 10:41,  2 users,  load average: 0.09, 0.54, 0.46
+J2 fin:     16:36:26 up 119 days, 10:42,  2 users,  load average: 0.87, 0.68, 0.51
+J4 inicio:  16:36:26 up 119 days, 10:42,  2 users,  load average: 0.87, 0.68, 0.51
+J4 fin:     16:36:51 up 119 days, 10:42,  2 users,  load average: 1.22, 0.77, 0.54
+J12 inicio:  16:36:51 up 119 days, 10:42,  2 users,  load average: 1.22, 0.77, 0.54
+J12 fin:     16:37:15 up 119 days, 10:42,  2 users,  load average: 1.29, 0.83, 0.57
+J120 inicio:  16:37:15 up 119 days, 10:42,  2 users,  load average: 1.29, 0.83, 0.57
+J120 fin:     16:37:44 up 119 days, 10:43,  2 users,  load average: 1.32, 0.87, 0.59
+anidado sin afinidad inicio:  16:37:44 up 119 days, 10:43,  2 users,  load average: 1.32, 0.87, 0.59
+anidado spread,close inicio:  16:38:30 up 119 days, 10:44,  2 users,  load average: 3.53, 1.53, 0.83
+anidado fin:  16:39:14 up 119 days, 10:44,  2 users,  load average: 5.11, 2.28, 1.12

@@ -1,0 +1,112 @@
+MEDIDAS DEL JACOBIANO - Thu Dec 10 16:39:14 UTC 2026 - luna
+  J2 inicio:  16:35:59 carga: 0.09, 0.54, 0.46
+  J2 fin:     16:36:26 carga: 0.87, 0.68, 0.51
+  J4 inicio:  16:36:26 carga: 0.87, 0.68, 0.51
+  J4 fin:     16:36:51 carga: 1.22, 0.77, 0.54
+  J12 inicio:  16:36:51 carga: 1.22, 0.77, 0.54
+  J12 fin:     16:37:15 carga: 1.29, 0.83, 0.57
+  J120 inicio:  16:37:15 carga: 1.29, 0.83, 0.57
+  J120 fin:     16:37:44 carga: 1.32, 0.87, 0.59
+  anidado sin afinidad inicio:  16:37:44 carga: 1.32, 0.87, 0.59
+  anidado spread,close inicio:  16:38:30 carga: 3.53, 1.53, 0.83
+  anidado fin:  16:39:14 carga: 5.11, 2.28, 1.12
+
+n=200 ecuaciones=2 monomios=2000 | T secuencial = 0.239502 s | speedup por hilos:
+  version             1      2      4      6      8     12   deseq(12)
+  omp_basico       1.00   1.99   1.99   1.99   1.99   1.99   6.004
+  omp_collapse     1.00   2.00   3.99   5.93   7.97  11.57   1.025
+  omp_sections     0.99   1.99   1.98   1.98   1.74   1.96   4.172
+  omp_static       1.00   2.00   3.99   5.95   7.97  11.58   1.025
+  omp_dynamic      1.00   1.99   3.98   5.94   7.94  11.75   1.009
+  omp_guided       1.00   2.00   3.98   5.95   7.95  11.76   1.017
+
+n=200 ecuaciones=4 monomios=2000 | T secuencial = 0.238102 s | speedup por hilos:
+  version             1      2      4      6      8     12   deseq(12)
+  omp_basico       1.00   1.99   3.98   3.96   3.96   3.55   3.055
+  omp_collapse     1.00   1.99   3.98   5.93   7.92  11.22   1.010
+  omp_sections     0.99   1.99   1.99   1.64   1.98   1.64   3.940
+  omp_static       1.00   1.99   3.98   5.93   7.91  11.53   1.009
+  omp_dynamic      1.00   1.99   3.97   5.93   7.92  11.84   1.005
+  omp_guided       1.00   1.99   3.98   5.94   7.92  11.87   1.003
+
+n=200 ecuaciones=12 monomios=2004 | T secuencial = 0.234123 s | speedup por hilos:
+  version             1      2      4      6      8     12   deseq(12)
+  omp_basico       1.00   2.00   3.99   5.98   5.95  11.01   1.011
+  omp_collapse     1.00   1.99   3.99   5.97   7.93  11.38   1.011
+  omp_sections     1.00   2.00   1.88   1.97   1.98   1.56   3.742
+  omp_static       1.00   2.00   3.99   5.96   7.94  11.21   1.010
+  omp_dynamic      1.00   1.98   3.97   5.95   7.92  11.74   1.003
+  omp_guided       1.00   2.00   3.99   5.97   7.96  11.82   1.003
+
+n=50 ecuaciones=120 monomios=32040 | T secuencial = 0.279263 s | speedup por hilos:
+  version             1      2      4      6      8     12   deseq(12)
+  omp_basico       1.00   2.00   3.99   5.97   7.95  11.83   1.004
+  omp_collapse     1.00   2.00   3.99   5.98   7.94   9.35   1.040
+  omp_sections     0.99   1.98   1.98   1.91   1.98   1.70   4.281
+  omp_static       1.00   1.99   3.97   5.95   7.93  11.87   1.005
+  omp_dynamic      0.99   1.97   3.93   5.90   7.86  11.72   1.003
+  omp_guided       1.00   1.99   3.98   5.97   7.95  11.80   1.001
+
+Filas con error > 1e-9 (escalabilidad): 0
+
+== Anidado ecuaciones x variables sin afinidad, 12 hilos: mediana (min-max) de 3
+  n=200 ecuaciones=2:
+     12x1     1.99  (1.99-1.99)  deseq 6.003
+     6x2      3.15  (3.13-3.17)  deseq 3.505
+     4x3      4.87  (4.86-4.87)  deseq 2.169
+     3x4      6.03  (5.89-6.17)  deseq 1.668
+     2x6      6.54  (6.00-8.21)  deseq 1.224
+     1x12     4.39  (4.39-4.73)  deseq 1.305
+  n=200 ecuaciones=4:
+     12x1     3.98  (3.97-3.99)  deseq 3.002
+     6x2      4.94  (4.93-5.42)  deseq 1.510
+     4x3      6.72  (6.48-6.90)  deseq 1.181
+     3x4      5.66  (5.49-6.48)  deseq 1.562
+     2x6      6.52  (6.33-8.57)  deseq 1.163
+     1x12     4.25  (3.84-4.64)  deseq 1.328
+  n=200 ecuaciones=12:
+     12x1    11.78  (11.76-11.79)  deseq 1.011
+     6x2      7.76  (7.70-7.84)  deseq 1.123
+     4x3      7.48  (7.36-8.18)  deseq 1.029
+     3x4      8.65  (8.26-8.68)  deseq 1.041
+     2x6      8.23  (7.70-8.59)  deseq 1.040
+     1x12     3.03  (2.55-3.07)  deseq 1.378
+  n=50 ecuaciones=120:
+     12x1    11.89  (9.87-11.91)  deseq 1.125
+     6x2      8.87  (8.76-9.13)  deseq 1.041
+     4x3      6.87  (6.62-7.16)  deseq 1.025
+     3x4      5.38  (5.16-5.73)  deseq 1.048
+     2x6      2.51  (2.25-2.52)  deseq 1.098
+     1x12     1.19  (1.19-1.21)  deseq 1.268
+  Filas con error > 1e-9: 0
+
+== Anidado ecuaciones x variables con OMP_PLACES=cores OMP_PROC_BIND=spread,close, 12 hilos: mediana (min-max) de 3
+  n=200 ecuaciones=2:
+     12x1     2.00  (1.99-2.00)  deseq 6.003
+     6x2      2.82  (2.81-2.82)  deseq 3.734
+     4x3      4.19  (4.18-4.19)  deseq 2.329
+     3x4      5.56  (5.54-5.57)  deseq 1.664
+     2x6      7.93  (7.93-7.97)  deseq 1.096
+     1x12     7.34  (7.33-7.35)  deseq 1.130
+  n=200 ecuaciones=4:
+     12x1     3.98  (3.98-3.98)  deseq 3.004
+     6x2      5.57  (5.57-5.58)  deseq 1.761
+     4x3      8.19  (8.18-8.21)  deseq 1.160
+     3x4      5.45  (5.44-5.45)  deseq 1.786
+     2x6      7.66  (7.65-7.72)  deseq 1.208
+     1x12     6.57  (6.53-6.60)  deseq 1.240
+  n=200 ecuaciones=12:
+     12x1    10.18  (10.16-10.25)  deseq 1.011
+     6x2      8.28  (8.27-8.29)  deseq 1.285
+     4x3      7.93  (7.90-7.94)  deseq 1.282
+     3x4      7.73  (7.64-7.74)  deseq 1.307
+     2x6      6.98  (6.94-7.24)  deseq 1.309
+     1x12     4.92  (4.87-5.05)  deseq 1.294
+  n=50 ecuaciones=120:
+     12x1    11.21  (11.10-11.25)  deseq 1.006
+     6x2      7.68  (7.68-7.76)  deseq 1.290
+     4x3      6.63  (6.57-6.63)  deseq 1.376
+     3x4      5.45  (5.29-5.58)  deseq 1.277
+     2x6      3.53  (3.36-3.71)  deseq 1.169
+     1x12     1.21  (1.17-1.21)  deseq 1.260
+  Filas con error > 1e-9: 0

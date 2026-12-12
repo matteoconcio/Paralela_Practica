@@ -1,0 +1,16 @@
+### Fecha
+Thu Dec 10 16:35:59 UTC 2026
+### Maquina
+luna
+Linux luna 5.15.0-187-generic #197-Ubuntu SMP Fri Jul 17 19:17:01 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+### Nucleos
+nproc=12  max_hilos_usados=12
+### Compilador
+gcc (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0
+### Variables OMP
+(ninguna)
+### Carga al empezar
+ 16:35:59 up 119 days, 10:41,  2 users,  load average: 0.09, 0.54, 0.46
+### Usuarios conectados
+2
+Carga al terminar:  16:39:14 up 119 days, 10:44,  2 users,  load average: 5.11, 2.28, 1.12
