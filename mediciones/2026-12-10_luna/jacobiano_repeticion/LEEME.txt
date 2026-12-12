@@ -1,0 +1,52 @@
+Matriz Jacobiana (apartado 2.1.3): repetición de la medida
+10 dic 2026, servidor luna (2 x Xeon E5-2603 v4, 12 núcleos)
+Hora del servidor (UTC): de 16:35:59 a 16:39:14. Carga al empezar: 0,09.
+La carga que sube durante la medida (hasta 5,1) es la del propio programa
+con 12 hilos (media del último minuto).
+
+Es la misma batería que ../jacobiano/ (16:26 UTC), lanzada otra vez nueve
+minutos después con el mismo código y el mismo comando, para comprobar si
+los resultados se repiten:
+   nohup bash herramientas/medir_jacobiano.sh > jac.log 2>&1 &
+
+Código medido: main tras el PR #14 (8513672), compilado con -O2, sin avisos.
+Casos: J2, J4, J12 y J120, los mismos de ../jacobiano/LEEME.txt.
+
+Ficheros: los mismos que en ../jacobiano/ (resumen.txt, jacobiano.csv,
+anidado.csv, anidado_spread.csv, prueba_enunciado.txt, salida_*, recursos_*,
+carga.txt, vmstat.txt, entorno.txt, compilacion.txt).
+
+--- 1. Corrección ---
+- Sistema del enunciado en (1, 2, 3): [6 3 3] [4 27 54] [9 24 25].
+- 0 filas con error > 1e-9 en la escalabilidad y en el anidado.
+
+--- 2. Escalabilidad: 16:26 frente a 16:35 (speedup) ---
+
+  12 hilos          J2             J4             J12            J120
+  omp_basico    1,98 / 1,99    3,96 / 3,55   10,97 / 11,01   11,91 / 11,83
+  omp_collapse 11,49 / 11,57  11,64 / 11,22  11,41 / 11,38   11,94 /  9,35
+  omp_static   11,50 / 11,58  11,37 / 11,53  11,49 / 11,21   11,86 / 11,87
+  omp_dynamic  11,73 / 11,75  11,86 / 11,84  11,87 / 11,74   11,69 / 11,72
+  omp_guided   11,71 / 11,76  11,78 / 11,87  11,45 / 11,82   11,91 / 11,80
+  omp_sections  1,46 /  1,96   1,44 /  1,64   1,54 /  1,56    1,49 /  1,70
+
+- Hasta 8 hilos, todas las versiones salvo omp_sections repiten el speedup
+  con diferencias de menos del 1 %.
+- omp_sections varía entre las dos medidas también con menos de 12 hilos:
+  J4 con 6 hilos da 1,99 y 1,64, y J12 con 8 hilos da 1,69 y 1,98. Como
+  solo trabajan 2 hilos, cualquier otra carga del servidor le afecta.
+- Con 12 hilos hay dos caídas que no se repiten en la otra medida:
+  omp_basico en J4 (3,55 frente a 3,96) y omp_collapse en J120 (9,35 frente
+  a 11,94). Son propias de un servidor compartido.
+
+--- 3. Anidado ecuaciones x variables (12 hilos, mediana de 3) ---
+- Con OMP_PLACES=cores OMP_PROC_BIND=spread,close, cada reparto repite el
+  valor de la otra medida con una diferencia media del 0,5 % (máximo 2,5 %,
+  J120 1 x 12: 1,18 y 1,21). Ejemplo: J4 4 x 3 da 8,18 y 8,19.
+- Sin afinidad varía mucho más: J4 2 x 6 da 8,45 a las 16:26 y 6,52 aquí
+  (las tres ejecuciones de esta medida van de 6,33 a 8,57).
+
+Conclusión: las conclusiones de ../jacobiano/ no cambian. collapse, static,
+dynamic y guided siguen en 11,2-11,9 con 12 hilos (salvo la caída aislada
+de collapse en J120), omp_basico sigue limitado a K hilos útiles y el
+anidado con hilos internos sigue por debajo de collapse.
