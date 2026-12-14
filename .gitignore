@@ -1,5 +1,6 @@
 # Ejecutables y objetos
 pp
+pp_gpu
 *.o
 prototipos/gradiente
 

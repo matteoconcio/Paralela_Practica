@@ -2,7 +2,12 @@
 #define SISTEMA_H
 
 #include <stddef.h>
+/* gradiente_cuda.cu (nvcc) incluye esta cabecera solo por la estructura
+   Sistema y no usa OpenMP: así no depende de que el compilador de CUDA
+   entienda el omp.h de gcc.                                          */
+#ifndef __CUDACC__
 #include <omp.h>
+#endif
 
 /* ==================================================================
    REPRESENTACIÓN DE LA FUNCIÓN
