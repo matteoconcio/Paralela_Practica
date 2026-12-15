@@ -1,8 +1,9 @@
-# Práctica final PP — Gradiente con OpenMP
+# Práctica final PP — Gradiente con OpenMP y CUDA
 
 Cálculo del gradiente de una función polinómica de N variables y M monomios
 (apartado 2.1.1) y de la matriz Jacobiana de un sistema (apartado 2.1.3),
-en versión secuencial y en varias versiones paralelas con OpenMP.
+en versión secuencial y en varias versiones paralelas con OpenMP. Desde
+cuda_v1, el gradiente también en la GPU con CUDA (apartado 2.1.2, `./pp_gpu`).
 
 ## Compilar
 
@@ -63,6 +64,37 @@ Sin `-P` la salida es la misma que en v3; el CSV lleva al final la columna
 Para cada versión el programa muestra el tiempo, el speedup, la eficiencia,
 el overhead (p·Tp − Ts), el desequilibrio de carga (máximo / media) y el error
 frente a la versión secuencial (OK si es menor que 1e-9).
+
+## GPU con CUDA (`./pp_gpu`, desde cuda_v1)
+
+```bash
+make gpu          # genera ./pp_gpu (nvcc, sm_75 = RTX 2080 Ti); ./pp no cambia
+make prueba_gpu   # ejemplo del enunciado y una función aleatoria en la GPU
+./pp_gpu grad -r 500 4000 -V cuda_hilo                 # solo la GPU, caso L
+./pp_gpu grad -r 500 4000 -V cuda_hilo -pin            # lo mismo con memoria pinned
+./pp_gpu grad -r 500 4000 -p 12 -V omp_dynamic,cuda_hilo   # GPU frente a OpenMP
+```
+
+`./pp_gpu` hace todo lo que hace `./pp` y, al final, mide el gradiente en la GPU
+con el kernel `cuda_hilo` (un hilo por derivada, en `double`) para cada tamaño
+de bloque. Por ahora calcula un solo punto (`-P 1`) y solo el gradiente.
+
+| Opción | Significado | Por defecto |
+| --- | --- | --- |
+| `-b 32,128` | Tamaños de bloque (hilos por bloque) | `32,64,128,256,512,1024` |
+| `-pin` | Copias CPU↔GPU desde memoria no paginable (`cudaMallocHost`) | memoria normal (`malloc`) |
+| `-csvgpu f.csv` | Añade el desglose de tiempos de la GPU a un CSV | — |
+| `-V cuda_hilo` | Solo la GPU (sin las versiones OpenMP) | todas |
+
+Para cada bloque muestra el **desglose** de una medida (los mismos cálculos que
+la secuencial): tabla de potencias en la CPU, copia de la función (coeficientes y
+exponentes) y del punto de la CPU a la GPU, kernel, copia del gradiente de la GPU
+a la CPU y total; el speedup del kernel y del total frente a la secuencial; y el
+error frente al resultado guardado en memoria (OK si es menor que 1e-9). La
+memoria de la GPU se reserva una sola vez y el contexto CUDA se crea antes de
+medir, así que ninguna de las dos cosas entra en los tiempos. Antes de medir
+cada bloque, la GPU se calienta con cálculos completos durante 0,2 s para que
+trabaje ya a su frecuencia estable.
 
 ## Formato del fichero de entrada
 
@@ -135,6 +167,7 @@ anidado ecuaciones × variables con 12 hilos (3 ejecuciones sin afinidad y 3 con
 | Ruta | Contenido |
 | --- | --- |
 | `main.c`, `sistema.c/.h`, `gradiente.c`, `jacobiano.c`, `Makefile` | Código principal (`./pp`) |
+| `gradiente_cuda.cu`, `gpu.h` | Gradiente en la GPU con CUDA (`./pp_gpu`, desde cuda_v1) |
 | `ejemplo.txt`, `sistema_ejemplo.txt` | Ejemplos del enunciado |
 | `medir_version.sh` | Batería de medida de una versión |
 | `herramientas/comparar_versiones.sh` | Mide dos versiones seguidas y resume la comparación |
@@ -166,3 +199,4 @@ anidado ecuaciones × variables con 12 hilos (3 ejecuciones sin afinidad y 3 con
 | v2 | Infraestructura de medida: opción `-V`, hilos por defecto 1–12, carga de los hilos internos del anidado, script `medir_version.sh` y este README. El cálculo no cambia |
 | v3 | Mejor reparto del trabajo: anidado con una sola región interna por hilo externo (antes, una por variable), collapse con `reduction` sobre el array en lugar de `atomic`, y opción `-ch` para el chunk de la planificación (por defecto igual que v2) |
 | v4 | Evaluación en P puntos: opción `-P` (por defecto 1, igual que v3), varios puntos en el fichero, versiones `omp_puntos` y `omp_anidado_pv` (puntos × variables) y script `herramientas/medir_puntos.sh` |
+| cuda_v1 | Gradiente en la GPU: `./pp_gpu` (`make gpu`), kernel `cuda_hilo` (un hilo por derivada, `double`), desglose de tiempos (potencias, copias CPU↔GPU, kernel, total), opciones `-b`, `-pin` y `-csvgpu`. `./pp` no cambia |
