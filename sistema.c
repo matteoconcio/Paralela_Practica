@@ -121,7 +121,8 @@ Sistema *sistema_leer(const char *fichero)
         ini[e + 1] = M;
     }
 
-    Sistema *s = xmalloc(sizeof *s);
+    Sistema *s = calloc(1, sizeof *s);      /* a cero: res, hecho y contadores */
+    if (!s) { fprintf(stderr, "Sin memoria\n"); exit(1); }
     s->n = n; s->neq = neq; s->M = M; s->P = 1;
     s->ini = ini; s->coef = coef; s->expo = expo;
     s->x = xmalloc((size_t)n * sizeof(double));
