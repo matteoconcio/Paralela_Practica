@@ -70,21 +70,36 @@ frente a la versión secuencial (OK si es menor que 1e-9).
 ```bash
 make gpu          # genera ./pp_gpu (nvcc, sm_75 = RTX 2080 Ti); ./pp no cambia
 make prueba_gpu   # ejemplo del enunciado y una función aleatoria en la GPU
-./pp_gpu grad -r 500 4000 -V cuda_hilo                 # solo la GPU, caso L
-./pp_gpu grad -r 500 4000 -V cuda_hilo -pin            # lo mismo con memoria pinned
+./pp_gpu grad -r 500 4000 -V cuda_hilo,cuda_bloque     # solo la GPU, caso L
+./pp_gpu grad -r 500 4000 -V cuda_hilo -pin            # con memoria pinned
+./pp_gpu grad -r 500 4000 -V cuda_bloque -tras         # con los exponentes traspuestos
 ./pp_gpu grad -r 500 4000 -p 12 -V omp_dynamic,cuda_hilo   # GPU frente a OpenMP
 ```
 
 `./pp_gpu` hace todo lo que hace `./pp` y, al final, mide el gradiente en la GPU
-con el kernel `cuda_hilo` (un hilo por derivada, en `double`) para cada tamaño
-de bloque. Por ahora calcula un solo punto (`-P 1`) y solo el gradiente.
+con dos kernels, en `double`, para cada tamaño de bloque. Por ahora calcula un
+solo punto (`-P 1`) y solo el gradiente.
+
+- `cuda_hilo`: un hilo por derivada. El grid tiene ⌈n / bloque⌉ bloques.
+- `cuda_bloque` (desde cuda_v2): un bloque por derivada, así que el grid tiene
+  n bloques. Los hilos del bloque se reparten los monomios y suman sus
+  resultados parciales en memoria compartida (`__shared__`) con una reducción
+  en árbol. Como las sumas van en otro orden, el resultado puede diferir del
+  secuencial en el redondeo.
+
+Con `-tras`, `cuda_bloque` lee los exponentes traspuestos (todos los de una
+variable seguidos): los hilos de un bloque, que trabajan con monomios
+consecutivos, leen posiciones consecutivas (acceso coalescido). En los
+resultados aparece como `cuda_bloque_t`. La traspuesta se calcula una vez en la
+CPU; su tiempo se muestra aparte y no entra en las medidas.
 
 | Opción | Significado | Por defecto |
 | --- | --- | --- |
 | `-b 32,128` | Tamaños de bloque (hilos por bloque) | `32,64,128,256,512,1024` |
 | `-pin` | Copias CPU↔GPU desde memoria no paginable (`cudaMallocHost`) | memoria normal (`malloc`) |
+| `-tras` | `cuda_bloque` usa los exponentes traspuestos | orden original |
 | `-csvgpu f.csv` | Añade el desglose de tiempos de la GPU a un CSV | — |
-| `-V cuda_hilo` | Solo la GPU (sin las versiones OpenMP) | todas |
+| `-V cuda_hilo,cuda_bloque` | Solo la GPU (sin las versiones OpenMP) | todas |
 
 Para cada bloque muestra el **desglose** de una medida (los mismos cálculos que
 la secuencial): tabla de potencias en la CPU, copia de la función (coeficientes y
@@ -200,3 +215,4 @@ anidado ecuaciones × variables con 12 hilos (3 ejecuciones sin afinidad y 3 con
 | v3 | Mejor reparto del trabajo: anidado con una sola región interna por hilo externo (antes, una por variable), collapse con `reduction` sobre el array en lugar de `atomic`, y opción `-ch` para el chunk de la planificación (por defecto igual que v2) |
 | v4 | Evaluación en P puntos: opción `-P` (por defecto 1, igual que v3), varios puntos en el fichero, versiones `omp_puntos` y `omp_anidado_pv` (puntos × variables) y script `herramientas/medir_puntos.sh` |
 | cuda_v1 | Gradiente en la GPU: `./pp_gpu` (`make gpu`), kernel `cuda_hilo` (un hilo por derivada, `double`), desglose de tiempos (potencias, copias CPU↔GPU, kernel, total), opciones `-b`, `-pin` y `-csvgpu`. `./pp` no cambia |
+| cuda_v2 | Segundo kernel en la GPU, `cuda_bloque`: un bloque por derivada, monomios repartidos entre los hilos del bloque y reducción en memoria compartida. Opción `-tras` (exponentes traspuestos, acceso coalescido). `cuda_hilo` y `./pp` no cambian |
