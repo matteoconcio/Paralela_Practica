@@ -43,6 +43,7 @@ puntos, lo guardado se descarta.
 | `-d 0.5` | Densidad de exponentes no nulos (modo aleatorio) | 0.5 |
 | `-s 1` | Semilla (modo aleatorio) | 1 |
 | `-csv f.csv` | Añade los resultados a un CSV | — |
+| `-ent` | Con `-r`: punto de coordenadas 1 o -1; todas las versiones deben dar exactamente lo mismo que la secuencial (tolerancia 0) | punto en [0,5; 1,5], tolerancia 1e-9 |
 | `-v` | Muestra la carga de cada hilo | — |
 
 Versiones: `omp_basico`, `omp_collapse`, `omp_sections`, `omp_static`,
@@ -64,6 +65,16 @@ Sin `-P` la salida es la misma que en v3; el CSV lleva al final la columna
 Para cada versión el programa muestra el tiempo, el speedup, la eficiencia,
 el overhead (p·Tp − Ts), el desequilibrio de carga (máximo / media) y el error
 frente a la versión secuencial (OK si es menor que 1e-9).
+
+**Verificación automática.** Cada versión (OpenMP y GPU) se compara con el
+resultado secuencial guardado en memoria, y al final el programa resume cuántos
+resultados ha comparado y si alguno falla. Si falla alguno, termina con código 1,
+así que `make prueba` y los scripts se detienen. Con `-ent` el punto tiene
+coordenadas 1 o -1: como los coeficientes son enteros, el gradiente es una suma
+de enteros pequeños, que en `double` es exacta aunque se sume en otro orden. Por
+eso con `-ent` se exige error 0 exacto a todas las versiones. No se usan enteros
+mayores porque, con cientos de variables por monomio, los productos pasarían de
+2^53 y `double` empezaría a redondear.
 
 ## GPU con CUDA (`./pp_gpu`, desde cuda_v1)
 
@@ -216,3 +227,4 @@ anidado ecuaciones × variables con 12 hilos (3 ejecuciones sin afinidad y 3 con
 | v4 | Evaluación en P puntos: opción `-P` (por defecto 1, igual que v3), varios puntos en el fichero, versiones `omp_puntos` y `omp_anidado_pv` (puntos × variables) y script `herramientas/medir_puntos.sh` |
 | cuda_v1 | Gradiente en la GPU: `./pp_gpu` (`make gpu`), kernel `cuda_hilo` (un hilo por derivada, `double`), desglose de tiempos (potencias, copias CPU↔GPU, kernel, total), opciones `-b`, `-pin` y `-csvgpu`. `./pp` no cambia |
 | cuda_v2 | Segundo kernel en la GPU, `cuda_bloque`: un bloque por derivada, monomios repartidos entre los hilos del bloque y reducción en memoria compartida. Opción `-tras` (exponentes traspuestos, acceso coalescido). `cuda_hilo` y `./pp` no cambian |
+| verificación | Opción `-ent` (punto entero, verificación exacta con tolerancia 0), resumen automático de la verificación al final y código de salida 1 si alguna versión falla |
