@@ -247,6 +247,35 @@ a grande:
   `.tar.gz`.
 - **No mide tiempos** (`-R 1 -it 1`); eso lo hace el benchmark.
 
+### Benchmark de rendimiento (campaña de la GPU)
+
+```bash
+./herramientas/benchmark.sh rapido                         # prueba corta (los tiempos no valen)
+nohup ./herramientas/benchmark.sh > benchmark.log 2>&1 &   # la campaña completa
+tail -3 benchmark.log                                      # por dónde va
+```
+
+- **Parte 1, con `-O2`**: casos S 50×200, M 200×1000, L 500×4000 y XL
+  1000×4000 del gradiente, y J3 200×3×1000 y J3XL 1000×3×1334 (unos 4000
+  monomios) del Jacobiano. En cada caso:
+  - la secuencial, `omp_dynamic` y `omp_collapse` con 1 a 12 hilos;
+  - los dos kernels con bloques de 32 a 1024, con memoria normal y con `-pin`;
+  - `cuda_bloque` con `-tras`, normal y con `-pin`.
+- **Parte 2, niveles `-O0` a `-O3`**: casos M, L y J3, con 12 hilos y bloques
+  128 y 256.
+- **Medidas**: cada una es la mediana de 5 repeticiones, y todas se verifican
+  con la secuencial; si alguna falla, el benchmark se para.
+- **Servidor**: no arranca si la carga pasa de 1, si hay otro proceso en la
+  GPU o si ya hay otra medida en marcha. Para medir igualmente: `FORZAR=1`.
+- **Resultado**: deja `resultados/benchmark_<fecha>/` con:
+  - `entorno.txt`;
+  - `resumen.txt`, con el tiempo de un cálculo, los speedups, el mejor bloque
+    de cada variante y una tabla del kernel por tamaño de bloque;
+  - los CSV de la CPU y de la GPU (`niveles/` para la parte 2) y las salidas;
+  - `carga.txt`, `vmstat.txt` y `gpu_monitor.csv` (frecuencia, temperatura y
+    uso de la GPU cada 5 s);
+  - un `.tar.gz`.
+
 ## Estructura del repositorio
 
 | Ruta | Contenido |
@@ -259,6 +288,7 @@ a grande:
 | `herramientas/medir_puntos.sh` | Medidas con varios puntos de evaluación (desde v4) |
 | `herramientas/medir_jacobiano.sh` | Medidas del Jacobiano con pocas y con muchas ecuaciones |
 | `herramientas/bateria.sh` | Batería de corrección: secuencial, OpenMP y CUDA, de 1 a 1000 variables y de -O0 a -O3 |
+| `herramientas/benchmark.sh` | Benchmark de rendimiento: CPU frente a GPU, tamaños de bloque, normal frente a pinned, `-tras` y niveles de optimización |
 | `mediciones/<fecha>_luna/` | Resultados guardados de cada medición en el servidor |
 | `prototipos/` | Primera implementación (evaluación en varios puntos), guardada como referencia; ver su README |
 
@@ -292,3 +322,4 @@ a grande:
 | cuda_v3 | Jacobiano en la GPU (apartado 2.1.3): los dos kernels calculan las K·n derivadas de un sistema de K ecuaciones (el gradiente es el caso K = 1); `./pp_gpu jac` ya mide la GPU. `make prueba_gpu` y `make revision_gpu` añaden casos del Jacobiano |
 | niveles de optimización | Variable `OPT` en el Makefile (`make OPT=-O0` … `-O3`) para gcc y nvcc, nivel mostrado al empezar, `make prueba_niveles` y `make prueba_niveles_gpu` |
 | batería | `herramientas/bateria.sh`: batería de corrección con 19 casos (de 1 a 1000 variables, de 1 a 12 ecuaciones), las tres implementaciones y los cuatro niveles de optimización; se para en el primer fallo |
+| benchmark | `herramientas/benchmark.sh`: campaña de rendimiento (gradiente S/M/L/XL y Jacobiano J3/J3XL; OpenMP 1–12 hilos; GPU con bloques 32–1024, normal y pinned, `-tras`; niveles `-O0` a `-O3`), con resumen y CSV |
