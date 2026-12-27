@@ -13,6 +13,8 @@ pp: $(OBJ)
 prueba: pp
 	./pp grad -f ejemplo.txt         -p 2,4 -R 1 -it 1000
 	./pp jac  -f sistema_ejemplo.txt -p 2,4 -R 1 -it 1000
+	./pp grad -r 200 1000   -ent     -p 2,4 -R 1 -it 1
+	./pp jac  -r 200 3 1000 -ent     -p 2,4 -R 1 -it 1
 
 # ---------------- GPU con CUDA: make gpu -> ./pp_gpu ----------------
 # ./pp_gpu es ./pp más el gradiente en la GPU. ./pp no cambia y no necesita CUDA.
@@ -41,6 +43,8 @@ prueba_gpu: pp_gpu
 	./pp_gpu grad -r 200 1000      -V cuda_hilo,cuda_bloque       -b 32,128,1024 -R 1 -it 3
 	./pp_gpu grad -r 200 1000      -V cuda_bloque -tras          -b 32,128,1024 -R 1 -it 3
 	./pp_gpu grad -r 200 1000      -V cuda_hilo,cuda_bloque -tras -pin -b 128   -R 1 -it 3
+	./pp_gpu grad -r 200 1000 -ent -V cuda_hilo,cuda_bloque       -b 32,128,1024 -R 1 -it 3
+	./pp_gpu grad -r 200 1000 -ent -V cuda_bloque -tras          -b 128         -R 1 -it 3
 
 clean:
 	rm -f pp pp_gpu *.o

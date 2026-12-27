@@ -26,6 +26,10 @@
      -d 0.5       densidad de exponentes no nulos (aleatorio)
      -s 1         semilla (aleatorio)
      -csv f.csv   añade los resultados a un CSV
+     -ent         (con -r) punto de coordenadas enteras (1 o -1): el
+                  resultado es entero y exacto en double, así que todas
+                  las versiones deben dar EXACTAMENTE lo mismo que la
+                  secuencial (tolerancia 0 en lugar de 1e-9)
    El resultado (gradiente o Jacobiano) se guarda en memoria: cada punto
    se calcula una vez y después se lee de memoria (ver sistema.c).
      -v           muestra la carga detallada por hilo
@@ -47,6 +51,24 @@
 #endif
 
 #define TOL 1e-9
+
+/* ---------------- verificación automática --------------------------
+   Cada versión (OpenMP y GPU) se compara con el resultado secuencial
+   guardado en memoria. Con -ent la tolerancia es 0: deben coincidir
+   exactamente. Al final se imprime un resumen y, si alguna falla, el
+   programa termina con código 1 (útil en scripts y en make).       */
+static double g_tol = TOL;
+static int    g_comparadas = 0, g_fallos = 0;
+static double g_err_max = 0.0;
+
+static int verificar(double err)
+{
+    int ok = g_tol > 0.0 ? err < g_tol : err == 0.0;
+    g_comparadas++;
+    if (!ok) g_fallos++;
+    if (err > g_err_max) g_err_max = err;
+    return ok;
+}
 #define PRESUPUESTO 2.0   /* segundos máximos por medida (versiones muy lentas) */
 
 /* puntos = 0: versión de UN punto (main la llama una vez por punto)
@@ -96,6 +118,7 @@ typedef struct {
     const char *csv;
     const char *sel;         /* -V: versiones elegidas (NULL = todas) */
     int bloques[16], nb;     /* -b: tamaños de bloque de la GPU (pp_gpu) */
+    int ent;                 /* -ent: punto entero, verificación exacta */
     int pin;                 /* -pin: memoria del host no paginable      */
     int tras;                /* -tras: exponentes traspuestos (cuda_bloque) */
     const char *csvgpu;      /* -csvgpu: CSV del desglose de la GPU      */
@@ -108,7 +131,7 @@ static void uso(void)
         "Uso: ./pp grad (-f fichero | -r N M)      [opciones]\n"
         "     ./pp jac  (-f fichero | -r N NEQ K)  [opciones]\n"
         "Opciones: -p 1,2,4,6,8,12  -P 1  -V omp_basico,...  -ch 0  -R 5  -it 0  -d 0.5  -s 1\n"
-        "          -csv res.csv  -v\n"
+        "          -csv res.csv  -v  -ent\n"
 #ifdef USE_CUDA
         "GPU:      -b 32,64,128,256,512,1024  -pin  -tras  -csvgpu gpu.csv\n"
         "          (-V cuda_hilo,cuda_bloque: solo la GPU)\n"
@@ -151,6 +174,7 @@ static Config leer_args(int argc, char **argv)
         else if (!strcmp(argv[a], "-ch")  && a + 1 < argc) g_chunk    = atoi(argv[++a]);
         else if (!strcmp(argv[a], "-P")   && a + 1 < argc) { c.P = atoi(argv[++a]); c.P_dado = 1; }
         else if (!strcmp(argv[a], "-v")) c.verbose = 1;
+        else if (!strcmp(argv[a], "-ent")) c.ent = 1;
 #ifdef USE_CUDA
         else if (!strcmp(argv[a], "-b") && a + 1 < argc) {
             c.nb = 0;
@@ -164,6 +188,9 @@ static Config leer_args(int argc, char **argv)
         else uso();
     }
     if (!c.fichero && c.n <= 0) uso();
+    if (c.ent && c.fichero) {
+        fprintf(stderr, "-ent solo con -r (con -f se usa el punto del fichero).\n"); exit(1);
+    }
     if (c.P < 1) { fprintf(stderr, "-P debe ser >= 1\n"); uso(); }
     if (c.jac && c.P > 1) {
         fprintf(stderr, "El modo jac evalua un solo punto (-P 1).\n"); exit(1);
@@ -317,7 +344,8 @@ static void fila(FILE *csv, const Config *c, const Sistema *s, const char *ver,
     double ef  = sp / p;
     double ovh = p * Tp - Ts;                  /* T_o = p·T_p - T_s */
     printf("  %-14s %3d  %2dx%-2d  %10.6f  %8.3f  %7.3f  %10.6f  %6.2f  %8.1e %s\n",
-           ver, p, p_ext, p_int, Tp, sp, ef, ovh, deseq, err, err < TOL ? "OK" : "FALLO");
+           ver, p, p_ext, p_int, Tp, sp, ef, ovh, deseq, err,
+           strcmp(ver, "secuencial") == 0 || verificar(err) ? "OK" : "FALLO");
     if (csv)
         fprintf(csv, "%s,%d,%d,%d,%.2f,%s,%d,%d,%d,%.6f,%.4f,%.4f,%.6f,%.3f,%.2e,%d\n",
                 c->jac ? "jacobiano" : "gradiente", s->n, s->neq, s->M,
@@ -423,7 +451,7 @@ static void medir_gpu(const Config *c, Sistema *s, const double *pot, double Ts,
             double spt = t.total  > 0 ? Ts / t.total  : 0.0;
             printf("  %-13s %6d %5d  %9.6f  %9.6f  %9.6f  %9.6f  %9.6f  %9.6f  %8.2f  %8.2f  %8.1e %s\n",
                    nombre, b, gpu_grid(s, ker, b), t.pot, t.h2d_fun, t.h2d_pun, t.kernel, t.d2h,
-                   t.total, spk, spt, err, err < TOL ? "OK" : "FALLO");
+                   t.total, spk, spt, err, verificar(err) ? "OK" : "FALLO");
             if (csv)
                 fprintf(csv, "gradiente,%d,%d,%.2f,%s,%d,%d,%s,%d,%.6f,%.6f,%.6f,%.6f,"
                              "%.6f,%.6f,%.6f,%.4f,%.4f,%.2e\n",
@@ -461,6 +489,16 @@ int main(int argc, char **argv)
     else if (!c.fichero) sistema_puntos(s, c.P);
     else if (c.P_dado) { srand(c.semilla); sistema_puntos(s, c.P); }
 
+    /* -ent: coordenadas 1 o -1 (con la misma semilla). Así todas las
+       potencias valen 1 o -1 y el gradiente es una suma de enteros
+       pequeños, exacta en double sea cual sea el orden de las sumas. */
+    if (c.ent) {
+        srand(c.semilla);
+        for (size_t q = 0; q < (size_t)s->P * s->n; q++)
+            s->x[q] = rand() % 2 ? 1.0 : -1.0;
+        g_tol = 0.0;
+    }
+
     const Entrada *vers = c.jac ? VERS_JAC : VERS_GRAD;
     const int nvers     = c.jac ? LEN(VERS_JAC) : LEN(VERS_GRAD);
     const Anidado *ani  = c.jac ? ANI_JAC : ANI_GRAD;
@@ -473,6 +511,7 @@ int main(int argc, char **argv)
     printf(" %s | n = %d variables, %d ecuacion(es), %d monomios en total\n",
            c.jac ? "JACOBIANO" : "GRADIENTE", s->n, s->neq, s->M);
     if (s->P > 1) printf(" Puntos de evaluacion: %d\n", s->P);
+    if (c.ent) printf(" Punto entero (1 o -1): verificacion exacta (tolerancia 0)\n");
     printf(" Entorno: %d procesadores logicos, %d hilos maximos\n",
        omp_get_num_procs(), omp_get_max_threads());
     printf("==============================================================\n");
@@ -581,9 +620,13 @@ int main(int argc, char **argv)
 #endif
 
     if (csv) { fclose(csv); printf("Resultados anadidos a %s\n", c.csv); }
+    printf("Verificacion automatica: %d resultado(s) comparado(s) con la secuencial, ", g_comparadas);
+    if (g_fallos == 0) printf("todos correctos");
+    else               printf("%d FALLO(S)", g_fallos);
+    printf(" (error maximo %.1e, tolerancia %s)\n", g_err_max, g_tol > 0.0 ? "1e-9" : "0, exacta");
     printf("Resultado en memoria: %ld punto(s) calculado(s) y %ld lectura(s) sin recalcular.\n",
            s->calculados, s->reutilizados);
     free(out); free(pot);
     sistema_liberar(s);
-    return 0;
+    return g_fallos ? 1 : 0;
 }
