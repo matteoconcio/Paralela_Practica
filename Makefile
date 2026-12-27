@@ -36,8 +36,9 @@ main_gpu.o: main.c sistema.h gpu.h
 gradiente_cuda.o: gradiente_cuda.cu sistema.h gpu.h
 	$(NVCC) $(NVFLAGS) -c gradiente_cuda.cu -o $@
 
-# Validación en la GPU con el ejemplo del enunciado y una función aleatoria:
-# los dos kernels, y cuda_bloque con los exponentes traspuestos (-tras)
+# Validación en la GPU con los ejemplos del enunciado y funciones aleatorias:
+# los dos kernels, y cuda_bloque con los exponentes traspuestos (-tras),
+# en el gradiente y (desde cuda_v3) en el Jacobiano
 prueba_gpu: pp_gpu
 	./pp_gpu grad -f ejemplo.txt   -V cuda_hilo,cuda_bloque       -b 32,64       -R 1 -it 1000
 	./pp_gpu grad -r 200 1000      -V cuda_hilo,cuda_bloque       -b 32,128,1024 -R 1 -it 3
@@ -45,6 +46,9 @@ prueba_gpu: pp_gpu
 	./pp_gpu grad -r 200 1000      -V cuda_hilo,cuda_bloque -tras -pin -b 128   -R 1 -it 3
 	./pp_gpu grad -r 200 1000 -ent -V cuda_hilo,cuda_bloque       -b 32,128,1024 -R 1 -it 3
 	./pp_gpu grad -r 200 1000 -ent -V cuda_bloque -tras          -b 128         -R 1 -it 3
+	./pp_gpu jac  -f sistema_ejemplo.txt -V cuda_hilo,cuda_bloque -b 32,64      -R 1 -it 1000
+	./pp_gpu jac  -r 200 3 1000 -ent -V cuda_hilo,cuda_bloque     -b 32,128,1024 -R 1 -it 3
+	./pp_gpu jac  -r 200 3 1000 -ent -V cuda_bloque -tras -pin    -b 128         -R 1 -it 3
 
 # ---------------- Revisión de la memoria: make revision ----------------
 # pp_asan: ./pp compilado con -O3 y AddressSanitizer + UndefinedBehaviorSanitizer
@@ -82,6 +86,9 @@ revision_gpu: pp_gpu
 	$(SANITIZER) --tool racecheck ./pp_gpu grad -r 50 200 $(GPU_REV)
 	$(SANITIZER) --tool initcheck ./pp_gpu grad -r 50 200 -tras $(GPU_REV)
 	$(SANITIZER) --tool synccheck ./pp_gpu grad -r 50 200 $(GPU_REV)
+	$(SANITIZER) --tool memcheck --leak-check full ./pp_gpu jac -r 30 3 100 $(GPU_REV)
+	$(SANITIZER) --tool memcheck --leak-check full ./pp_gpu jac -r 30 3 100 -tras -pin $(GPU_REV)
+	$(SANITIZER) --tool racecheck ./pp_gpu jac -r 30 3 100 $(GPU_REV)
 
 clean:
 	rm -f pp pp_gpu pp_asan *.o

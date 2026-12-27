@@ -1,7 +1,7 @@
 #ifndef GPU_H
 #define GPU_H
 /* ==================================================================
-   GRADIENTE EN GPU (CUDA) - cuda_v2
+   GRADIENTE Y JACOBIANO EN GPU (CUDA) - cuda_v3
    Interfaz entre main.c (C, gcc) y gradiente_cuda.cu (CUDA, nvcc).
    Solo se compila en ./pp_gpu (make gpu, con -DUSE_CUDA).
    ================================================================== */
@@ -17,10 +17,10 @@ extern "C" {
    coste de lanzar el kernel y de esperar a que termine cada paso.   */
 typedef struct {
     double pot;       /* CPU: tabla de potencias del punto            */
-    double h2d_fun;   /* CPU -> GPU: la función (coef + expo)         */
+    double h2d_fun;   /* CPU -> GPU: la función (coef, expo e ini)    */
     double h2d_pun;   /* CPU -> GPU: el punto (tabla de potencias)    */
     double kernel;    /* cálculo en la GPU                            */
-    double d2h;       /* GPU -> CPU: el gradiente                     */
+    double d2h;       /* GPU -> CPU: el gradiente o el Jacobiano      */
     double total;     /* todo lo anterior, de principio a fin         */
 } TiemposGPU;
 
@@ -39,7 +39,8 @@ double gpu_preparar(const Sistema *s, int pinned, int traspuesta);
 /* Mediana de 'reps' medidas de 'iters' cálculos con bloques de 'bloque' hilos. */
 void   gpu_medir(const Sistema *s, KernelGPU kernel, int bloque,
                  int iters, int reps, TiemposGPU *t);
-/* Gradiente del último cálculo, ya copiado a la CPU (n valores). */
+/* Resultado del último cálculo, ya copiado a la CPU: el gradiente
+   (n valores) o el Jacobiano (neq*n valores, J[e*n + i]).          */
 const double *gpu_resultado(void);
 /* Bloques del grid para 'bloque' hilos por bloque. */
 int    gpu_grid(const Sistema *s, KernelGPU kernel, int bloque);

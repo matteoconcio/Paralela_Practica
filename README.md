@@ -80,20 +80,26 @@ mayores porque, con cientos de variables por monomio, los productos pasarían de
 
 ```bash
 make gpu          # genera ./pp_gpu (nvcc, sm_75 = RTX 2080 Ti); ./pp no cambia
-make prueba_gpu   # ejemplo del enunciado y una función aleatoria en la GPU
+make prueba_gpu   # ejemplos del enunciado y funciones aleatorias en la GPU
 ./pp_gpu grad -r 500 4000 -V cuda_hilo,cuda_bloque     # solo la GPU, caso L
+./pp_gpu jac  -r 1000 3 4000 -V cuda_hilo,cuda_bloque  # Jacobiano (desde cuda_v3)
 ./pp_gpu grad -r 500 4000 -V cuda_hilo -pin            # con memoria pinned
 ./pp_gpu grad -r 500 4000 -V cuda_bloque -tras         # con los exponentes traspuestos
 ./pp_gpu grad -r 500 4000 -p 12 -V omp_dynamic,cuda_hilo   # GPU frente a OpenMP
 ```
 
-`./pp_gpu` hace todo lo que hace `./pp` y, al final, mide el gradiente en la GPU
-con dos kernels, en `double`, para cada tamaño de bloque. Por ahora calcula un
-solo punto (`-P 1`) y solo el gradiente.
+`./pp_gpu` hace todo lo que hace `./pp` y, al final, mide el gradiente (`grad`)
+o, desde cuda_v3, el Jacobiano (`jac`) en la GPU con dos kernels, en `double`,
+para cada tamaño de bloque. Calcula un solo punto (`-P 1`).
 
-- `cuda_hilo`: un hilo por derivada. El grid tiene ⌈n / bloque⌉ bloques.
+Los dos kernels sirven para los dos casos: un sistema de K ecuaciones y n
+variables tiene K·n derivadas, una por casilla `c = e·n + i` (ecuación `e`,
+variable `i`), en el mismo orden que el resultado de la CPU. El gradiente es el
+caso K = 1. Cada derivada recorre solo los monomios de su ecuación.
+
+- `cuda_hilo`: un hilo por derivada. El grid tiene ⌈K·n / bloque⌉ bloques.
 - `cuda_bloque` (desde cuda_v2): un bloque por derivada, así que el grid tiene
-  n bloques. Los hilos del bloque se reparten los monomios y suman sus
+  K·n bloques. Los hilos del bloque se reparten los monomios y suman sus
   resultados parciales en memoria compartida (`__shared__`) con una reducción
   en árbol. Como las sumas van en otro orden, el resultado puede diferir del
   secuencial en el redondeo.
@@ -208,7 +214,7 @@ anidado ecuaciones × variables con 12 hilos (3 ejecuciones sin afinidad y 3 con
 | Ruta | Contenido |
 | --- | --- |
 | `main.c`, `sistema.c/.h`, `gradiente.c`, `jacobiano.c`, `Makefile` | Código principal (`./pp`) |
-| `gradiente_cuda.cu`, `gpu.h` | Gradiente en la GPU con CUDA (`./pp_gpu`, desde cuda_v1) |
+| `gradiente_cuda.cu`, `gpu.h` | Gradiente (desde cuda_v1) y Jacobiano (desde cuda_v3) en la GPU con CUDA (`./pp_gpu`) |
 | `ejemplo.txt`, `sistema_ejemplo.txt` | Ejemplos del enunciado |
 | `medir_version.sh` | Batería de medida de una versión |
 | `herramientas/comparar_versiones.sh` | Mide dos versiones seguidas y resume la comparación |
@@ -244,3 +250,4 @@ anidado ecuaciones × variables con 12 hilos (3 ejecuciones sin afinidad y 3 con
 | cuda_v2 | Segundo kernel en la GPU, `cuda_bloque`: un bloque por derivada, monomios repartidos entre los hilos del bloque y reducción en memoria compartida. Opción `-tras` (exponentes traspuestos, acceso coalescido). `cuda_hilo` y `./pp` no cambian |
 | verificación | Opción `-ent` (punto entero, verificación exacta con tolerancia 0), resumen automático de la verificación al final y código de salida 1 si alguna versión falla |
 | revisión de memoria | `make revision` (AddressSanitizer y UndefinedBehaviorSanitizer con `-O3`) y `make revision_gpu` (`compute-sanitizer`). `gpu_liberar()` destruye el contexto CUDA al final (`cudaDeviceReset`) para que se puedan comprobar las fugas de la GPU |
+| cuda_v3 | Jacobiano en la GPU (apartado 2.1.3): los dos kernels calculan las K·n derivadas de un sistema de K ecuaciones (el gradiente es el caso K = 1); `./pp_gpu jac` ya mide la GPU. `make prueba_gpu` y `make revision_gpu` añaden casos del Jacobiano |
