@@ -1,7 +1,7 @@
 #ifndef GPU_H
 #define GPU_H
 /* ==================================================================
-   GRADIENTE EN GPU (CUDA) - cuda_v1
+   GRADIENTE EN GPU (CUDA) - cuda_v2
    Interfaz entre main.c (C, gcc) y gradiente_cuda.cu (CUDA, nvcc).
    Solo se compila en ./pp_gpu (make gpu, con -DUSE_CUDA).
    ================================================================== */
@@ -24,17 +24,25 @@ typedef struct {
     double total;     /* todo lo anterior, de principio a fin         */
 } TiemposGPU;
 
+/* Reparto del cálculo en la GPU */
+typedef enum {
+    GPU_HILO,         /* cuda_hilo: un hilo por derivada              */
+    GPU_BLOQUE        /* cuda_bloque: un bloque por derivada          */
+} KernelGPU;
+
 /* Imprime la GPU y crea el contexto CUDA. Devuelve 0 si no hay GPU. */
 int    gpu_info(void);
 /* Reserva la memoria de la GPU (y la del host, pinned si pinned = 1).
-   Devuelve el tiempo de reserva en segundos.                         */
-double gpu_preparar(const Sistema *s, int pinned);
+   Con traspuesta = 1 prepara también los exponentes traspuestos, que
+   usará GPU_BLOQUE. Devuelve el tiempo de reserva en segundos.       */
+double gpu_preparar(const Sistema *s, int pinned, int traspuesta);
 /* Mediana de 'reps' medidas de 'iters' cálculos con bloques de 'bloque' hilos. */
-void   gpu_medir(const Sistema *s, int bloque, int iters, int reps, TiemposGPU *t);
+void   gpu_medir(const Sistema *s, KernelGPU kernel, int bloque,
+                 int iters, int reps, TiemposGPU *t);
 /* Gradiente del último cálculo, ya copiado a la CPU (n valores). */
 const double *gpu_resultado(void);
 /* Bloques del grid para 'bloque' hilos por bloque. */
-int    gpu_grid(const Sistema *s, int bloque);
+int    gpu_grid(const Sistema *s, KernelGPU kernel, int bloque);
 /* Máximo de hilos por bloque que admite la GPU. */
 int    gpu_max_bloque(void);
 void   gpu_liberar(void);

@@ -29,11 +29,14 @@
    El resultado (gradiente o Jacobiano) se guarda en memoria: cada punto
    se calcula una vez y después se lee de memoria (ver sistema.c).
      -v           muestra la carga detallada por hilo
-   Solo en ./pp_gpu (make gpu), gradiente en la GPU con CUDA (cuda_v1):
+   Solo en ./pp_gpu (make gpu), gradiente en la GPU con CUDA:
      -b 32,64,128,256,512,1024  tamaños de bloque (hilos por bloque)
      -pin         copias CPU<->GPU desde memoria no paginable (pinned)
      -csvgpu f.csv  añade el desglose de tiempos de la GPU a un CSV
-     -V cuda_hilo   solo la GPU (sin las versiones OpenMP)
+     -tras        cuda_bloque usa los exponentes traspuestos (acceso
+                  coalescido); en los resultados sale como cuda_bloque_t
+     -V cuda_hilo,cuda_bloque   solo la GPU (sin las versiones OpenMP):
+                  un hilo por derivada / un bloque por derivada
    ================================================================== */
 #include <stdio.h>
 #include <stdlib.h>
@@ -94,6 +97,7 @@ typedef struct {
     const char *sel;         /* -V: versiones elegidas (NULL = todas) */
     int bloques[16], nb;     /* -b: tamaños de bloque de la GPU (pp_gpu) */
     int pin;                 /* -pin: memoria del host no paginable      */
+    int tras;                /* -tras: exponentes traspuestos (cuda_bloque) */
     const char *csvgpu;      /* -csvgpu: CSV del desglose de la GPU      */
 } Config;
 
@@ -106,7 +110,8 @@ static void uso(void)
         "Opciones: -p 1,2,4,6,8,12  -P 1  -V omp_basico,...  -ch 0  -R 5  -it 0  -d 0.5  -s 1\n"
         "          -csv res.csv  -v\n"
 #ifdef USE_CUDA
-        "GPU:      -b 32,64,128,256,512,1024  -pin  -csvgpu gpu.csv  (-V cuda_hilo: solo la GPU)\n"
+        "GPU:      -b 32,64,128,256,512,1024  -pin  -tras  -csvgpu gpu.csv\n"
+        "          (-V cuda_hilo,cuda_bloque: solo la GPU)\n"
 #endif
         );
     exit(1);
@@ -153,6 +158,7 @@ static Config leer_args(int argc, char **argv)
                 c.bloques[c.nb++] = atoi(t);
         }
         else if (!strcmp(argv[a], "-pin")) c.pin = 1;
+        else if (!strcmp(argv[a], "-tras")) c.tras = 1;
         else if (!strcmp(argv[a], "-csvgpu") && a + 1 < argc) c.csvgpu = argv[++a];
 #endif
         else uso();
@@ -167,7 +173,7 @@ static Config leer_args(int argc, char **argv)
                                    "omp_dynamic", "omp_guided", "omp_anidado",
                                    "omp_puntos", "omp_anidado_pv",
 #ifdef USE_CUDA
-                                   "cuda_hilo",
+                                   "cuda_hilo", "cuda_bloque",
 #endif
                                    };
         char copia[256];
@@ -358,22 +364,29 @@ static void imprimir_resultado(const Sistema *s, const double *r, int jac)
 }
 
 #ifdef USE_CUDA
-/* ------------------------- GPU (cuda_v1) --------------------------
-   Gradiente en la GPU con el kernel cuda_hilo (un hilo por derivada)
-   para cada tamaño de bloque de -b. Cada medida son los mismos 'iters'
-   cálculos que la secuencial, así que los tiempos son comparables con
-   Ts. Desglose (apartado 2.1.2): potencias en la CPU, copia de la
-   función y del punto CPU->GPU, kernel, copia del gradiente GPU->CPU
-   y total. El resultado se comprueba con el guardado en memoria.   */
+/* Kernels de la GPU que se pueden elegir con -V */
+static const struct { const char *nombre; KernelGPU kernel; } VERS_GPU[] = {
+    {"cuda_hilo",   GPU_HILO},
+    {"cuda_bloque", GPU_BLOQUE},                /* cuda_v2 */
+};
+
+/* ------------------------- GPU (cuda_v2) --------------------------
+   Gradiente en la GPU con los kernels elegidos (cuda_hilo, un hilo por
+   derivada; cuda_bloque, un bloque por derivada) para cada tamaño de
+   bloque de -b. Cada medida son los mismos 'iters' cálculos que la
+   secuencial, así que los tiempos son comparables con Ts. Desglose
+   (apartado 2.1.2): potencias en la CPU, copia de la función y del
+   punto CPU->GPU, kernel, copia del gradiente GPU->CPU y total. El resultado se comprueba con el guardado en memoria.   */
 static void medir_gpu(const Config *c, Sistema *s, const double *pot, double Ts, int iters)
 {
-    printf("  GPU con CUDA (cuda_v1): kernel cuda_hilo, un hilo por derivada\n");
+    printf("  GPU con CUDA (cuda_v2): cuda_hilo, un hilo por derivada; "
+           "cuda_bloque, un bloque por derivada\n");
     if (s->P > 1) {
-        printf("  cuda_v1 calcula un solo punto: se omite con -P %d.\n\n", s->P);
+        printf("  La GPU calcula un solo punto: se omite con -P %d.\n\n", s->P);
         return;
     }
     if (!gpu_info()) return;
-    gpu_preparar(s, c->pin);
+    gpu_preparar(s, c->pin, c->tras && seleccionada(c, "cuda_bloque"));
 
     FILE *csv = NULL;
     if (c->csvgpu) {
@@ -389,29 +402,35 @@ static void medir_gpu(const Config *c, Sistema *s, const double *pot, double Ts,
     }
 
     printf("  Tiempos de una medida (%d calculos) en segundos\n", iters);
-    printf("  %-10s %6s %5s  %9s  %9s  %9s  %9s  %9s  %9s  %8s  %8s  %8s\n",
+    printf("  %-13s %6s %5s  %9s  %9s  %9s  %9s  %9s  %9s  %8s  %8s  %8s\n",
            "version", "bloque", "grid", "potencias", "CPU>GPU f", "CPU>GPU p",
            "kernel", "GPU>CPU", "total", "Sp kern.", "Sp total", "Error");
-    for (int k = 0; k < c->nb; k++) {
-        const int b = c->bloques[k];
-        if (b < 1 || b > gpu_max_bloque()) {
-            printf("  bloque %d no valido (1 a %d): se omite\n", b, gpu_max_bloque());
-            continue;
+    for (int q = 0; q < LEN(VERS_GPU); q++) {
+        const KernelGPU ker = VERS_GPU[q].kernel;
+        if (!seleccionada(c, VERS_GPU[q].nombre)) continue;
+        /* con -tras, cuda_bloque aparece como cuda_bloque_t */
+        const char *nombre = ker == GPU_BLOQUE && c->tras ? "cuda_bloque_t" : VERS_GPU[q].nombre;
+        for (int k = 0; k < c->nb; k++) {
+            const int b = c->bloques[k];
+            if (b < 1 || b > gpu_max_bloque()) {
+                printf("  bloque %d no valido (1 a %d): se omite\n", b, gpu_max_bloque());
+                continue;
+            }
+            TiemposGPU t;
+            gpu_medir(s, ker, b, iters, c->reps, &t);
+            double err = error_rel_max(resultado_todo(s, pot), gpu_resultado(), s->n);
+            double spk = t.kernel > 0 ? Ts / t.kernel : 0.0;
+            double spt = t.total  > 0 ? Ts / t.total  : 0.0;
+            printf("  %-13s %6d %5d  %9.6f  %9.6f  %9.6f  %9.6f  %9.6f  %9.6f  %8.2f  %8.2f  %8.1e %s\n",
+                   nombre, b, gpu_grid(s, ker, b), t.pot, t.h2d_fun, t.h2d_pun, t.kernel, t.d2h,
+                   t.total, spk, spt, err, err < TOL ? "OK" : "FALLO");
+            if (csv)
+                fprintf(csv, "gradiente,%d,%d,%.2f,%s,%d,%d,%s,%d,%.6f,%.6f,%.6f,%.6f,"
+                             "%.6f,%.6f,%.6f,%.4f,%.4f,%.2e\n",
+                        s->n, s->M, c->fichero ? -1.0 : c->densidad, nombre, b, gpu_grid(s, ker, b),
+                        c->pin ? "pinned" : "normal", iters, Ts, t.pot, t.h2d_fun, t.h2d_pun,
+                        t.kernel, t.d2h, t.total, spk, spt, err);
         }
-        TiemposGPU t;
-        gpu_medir(s, b, iters, c->reps, &t);
-        double err = error_rel_max(resultado_todo(s, pot), gpu_resultado(), s->n);
-        double spk = t.kernel > 0 ? Ts / t.kernel : 0.0;
-        double spt = t.total  > 0 ? Ts / t.total  : 0.0;
-        printf("  %-10s %6d %5d  %9.6f  %9.6f  %9.6f  %9.6f  %9.6f  %9.6f  %8.2f  %8.2f  %8.1e %s\n",
-               "cuda_hilo", b, gpu_grid(s, b), t.pot, t.h2d_fun, t.h2d_pun, t.kernel, t.d2h,
-               t.total, spk, spt, err, err < TOL ? "OK" : "FALLO");
-        if (csv)
-            fprintf(csv, "gradiente,%d,%d,%.2f,cuda_hilo,%d,%d,%s,%d,%.6f,%.6f,%.6f,%.6f,"
-                         "%.6f,%.6f,%.6f,%.4f,%.4f,%.2e\n",
-                    s->n, s->M, c->fichero ? -1.0 : c->densidad, b, gpu_grid(s, b),
-                    c->pin ? "pinned" : "normal", iters, Ts, t.pot, t.h2d_fun, t.h2d_pun,
-                    t.kernel, t.d2h, t.total, spk, spt, err);
     }
     printf("\n");
     if (csv) { fclose(csv); printf("Desglose de la GPU anadido a %s\n", c->csvgpu); }
@@ -554,9 +573,9 @@ int main(int argc, char **argv)
     omp_set_max_active_levels(1);
 
 #ifdef USE_CUDA
-    /* ---------- GPU con CUDA (cuda_v1): solo el gradiente ---------- */
-    if (seleccionada(&c, "cuda_hilo")) {
-        if (c.jac) printf("  GPU: cuda_v1 calcula solo el gradiente (el Jacobiano llega despues).\n\n");
+    /* ---------- GPU con CUDA: solo el gradiente ---------- */
+    if (seleccionada(&c, "cuda_hilo") || seleccionada(&c, "cuda_bloque")) {
+        if (c.jac) printf("  GPU: por ahora solo el gradiente (el Jacobiano llega despues).\n\n");
         else       medir_gpu(&c, s, pot, Ts, iters);
     }
 #endif
