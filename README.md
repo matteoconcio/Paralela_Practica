@@ -122,6 +122,21 @@ medir, así que ninguna de las dos cosas entra en los tiempos. Antes de medir
 cada bloque, la GPU se calienta con cálculos completos durante 0,2 s para que
 trabaje ya a su frecuencia estable.
 
+## Revisión de la memoria (`make revision`, `make revision_gpu`)
+
+Comprueba que el programa no usa mal la memoria, compilado con `-O3`:
+
+| Objetivo | Herramienta | Qué detecta |
+| --- | --- | --- |
+| `make revision` | `./pp_asan`: `./pp` con `-O3 -g -fsanitize=address,undefined` (AddressSanitizer y UndefinedBehaviorSanitizer de gcc) | Fugas de memoria, accesos fuera de un array, uso de memoria ya liberada y comportamiento indefinido |
+| `make revision_gpu` | `compute-sanitizer` de NVIDIA sobre `./pp_gpu` (`memcheck`, `racecheck`, `initcheck` y `synccheck`) | Accesos fuera de la memoria reservada en la GPU y fugas, carreras en la memoria compartida, lecturas sin inicializar y `__syncthreads()` mal colocados |
+
+Los casos cubren el gradiente y el Jacobiano, con `-f`, `-r`, `-ent` y `-P`, y
+en la GPU los dos kernels con y sin `-tras` y `-pin`. Se para en el primer
+error. Con las herramientas el programa va mucho más lento, así que los tiempos
+que muestra no valen. Se usa AddressSanitizer en lugar de `valgrind` porque
+`valgrind` no está instalado en el servidor.
+
 ## Formato del fichero de entrada
 
 Las líneas que empiezan por `#` son comentarios.
@@ -228,3 +243,4 @@ anidado ecuaciones × variables con 12 hilos (3 ejecuciones sin afinidad y 3 con
 | cuda_v1 | Gradiente en la GPU: `./pp_gpu` (`make gpu`), kernel `cuda_hilo` (un hilo por derivada, `double`), desglose de tiempos (potencias, copias CPU↔GPU, kernel, total), opciones `-b`, `-pin` y `-csvgpu`. `./pp` no cambia |
 | cuda_v2 | Segundo kernel en la GPU, `cuda_bloque`: un bloque por derivada, monomios repartidos entre los hilos del bloque y reducción en memoria compartida. Opción `-tras` (exponentes traspuestos, acceso coalescido). `cuda_hilo` y `./pp` no cambian |
 | verificación | Opción `-ent` (punto entero, verificación exacta con tolerancia 0), resumen automático de la verificación al final y código de salida 1 si alguna versión falla |
+| revisión de memoria | `make revision` (AddressSanitizer y UndefinedBehaviorSanitizer con `-O3`) y `make revision_gpu` (`compute-sanitizer`). `gpu_liberar()` destruye el contexto CUDA al final (`cudaDeviceReset`) para que se puedan comprobar las fugas de la GPU |

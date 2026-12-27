@@ -46,7 +46,44 @@ prueba_gpu: pp_gpu
 	./pp_gpu grad -r 200 1000 -ent -V cuda_hilo,cuda_bloque       -b 32,128,1024 -R 1 -it 3
 	./pp_gpu grad -r 200 1000 -ent -V cuda_bloque -tras          -b 128         -R 1 -it 3
 
-clean:
-	rm -f pp pp_gpu *.o
+# ---------------- Revisión de la memoria: make revision ----------------
+# pp_asan: ./pp compilado con -O3 y AddressSanitizer + UndefinedBehaviorSanitizer
+# (gcc). Avisa de fugas, accesos fuera de un array, memoria usada después de
+# liberarla, variables sin inicializar en punteros y comportamiento indefinido.
+# Se para en el primer error (código de salida distinto de 0).
+ASANFLAGS = -O3 -g -fno-omit-frame-pointer -fopenmp -Wall -Wextra -std=gnu11 \
+            -fsanitize=address,undefined -fno-sanitize-recover=all
+ASAN_ENV  = ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 \
+            UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1
 
-.PHONY: prueba gpu prueba_gpu clean
+pp_asan: main.c sistema.c gradiente.c jacobiano.c sistema.h
+	$(CC) $(ASANFLAGS) -o $@ main.c sistema.c gradiente.c jacobiano.c $(LDLIBS)
+
+revision: pp_asan
+	$(ASAN_ENV) ./pp_asan grad -f ejemplo.txt         -p 2,4 -R 1 -it 10
+	$(ASAN_ENV) ./pp_asan jac  -f sistema_ejemplo.txt -p 2,4 -R 1 -it 10
+	$(ASAN_ENV) ./pp_asan grad -r 60 300              -p 2,4 -R 1 -it 1
+	$(ASAN_ENV) ./pp_asan jac  -r 40 3 200 -ent       -p 2,4 -R 1 -it 1
+	$(ASAN_ENV) ./pp_asan grad -r 40 200 -P 4         -p 2,4 -R 1 -it 1
+
+# compute-sanitizer (NVIDIA) sobre ./pp_gpu, solo los kernels de la GPU y con
+# funciones pequeñas (va mucho más lento). Los tiempos no valen.
+#  memcheck:  accesos fuera de lo reservado con cudaMalloc y fugas en la GPU
+#  racecheck: carreras en la memoria compartida (reducción de cuda_bloque)
+#  initcheck: lecturas de memoria de la GPU sin inicializar
+#  synccheck: __syncthreads() mal colocados
+SANITIZER = compute-sanitizer --error-exitcode 1
+GPU_REV   = -V cuda_hilo,cuda_bloque -b 32,128 -R 1 -it 1
+
+revision_gpu: pp_gpu
+	$(SANITIZER) --tool memcheck --leak-check full ./pp_gpu grad -f ejemplo.txt $(GPU_REV)
+	$(SANITIZER) --tool memcheck --leak-check full ./pp_gpu grad -r 50 200 $(GPU_REV)
+	$(SANITIZER) --tool memcheck --leak-check full ./pp_gpu grad -r 50 200 -tras -pin $(GPU_REV)
+	$(SANITIZER) --tool racecheck ./pp_gpu grad -r 50 200 $(GPU_REV)
+	$(SANITIZER) --tool initcheck ./pp_gpu grad -r 50 200 -tras $(GPU_REV)
+	$(SANITIZER) --tool synccheck ./pp_gpu grad -r 50 200 $(GPU_REV)
+
+clean:
+	rm -f pp pp_gpu pp_asan *.o
+
+.PHONY: prueba gpu prueba_gpu revision revision_gpu clean
