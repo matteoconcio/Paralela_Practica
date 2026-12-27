@@ -119,7 +119,7 @@ a la CPU y total; el speedup del kernel y del total frente a la secuencial; y el
 error frente al resultado guardado en memoria (OK si es menor que 1e-9). La
 memoria de la GPU se reserva una sola vez y el contexto CUDA se crea antes de
 medir, así que ninguna de las dos cosas entra en los tiempos. Antes de medir
-cada bloque, la GPU se calienta con cálculos completos durante 0,2 s para que
+cada bloque, la GPU se calienta con cálculos completos durante 1 s para que
 trabaje ya a su frecuencia estable.
 
 ## Formato del fichero de entrada
