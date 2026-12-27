@@ -330,4 +330,8 @@ extern "C" void gpu_liberar(void)
     }
     d_coef = d_pot = d_g = NULL; d_expo = NULL;
     h_pot = h_g = NULL; p_coef = NULL; p_expo = NULL; h_expo_t = NULL;
+
+    /* Destruye el contexto CUDA. Así compute-sanitizer (--leak-check full)
+       puede comprobar al final que no queda memoria de la GPU sin liberar. */
+    CUDA_OK(cudaDeviceReset());
 }
