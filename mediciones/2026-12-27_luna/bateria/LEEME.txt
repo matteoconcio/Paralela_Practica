@@ -1,0 +1,52 @@
+Batería de corrección (herramientas/bateria.sh)
+27 dic 2026, servidor luna (2 x Xeon E5-2603 v4, 12 núcleos; GPU RTX 2080 Ti)
+Hora del servidor (UTC): 22:22, 10 minutos en total. Carga al empezar: 0,00.
+GPU libre y en reposo (P8). gcc 11.4, nvcc 12.6, driver 535.
+
+Comando, desde la carpeta del código:
+   ./herramientas/bateria.sh            (niveles -O0, -O1, -O2 y -O3)
+
+Código: rama bateria (98ae637), es decir, main tras el PR #23 más cuda_v3
+(PR #25, Jacobiano en la GPU), los niveles de optimización (PR #26) y la
+batería (PR #27). Calentamiento de la GPU de 0,2 s (sin el PR #24); no
+afecta, porque aquí no se miden tiempos.
+
+No es una medida de rendimiento: usa -R 1 -it 1 y los tiempos de las
+salidas no valen. Solo comprueba que los resultados son correctos.
+
+--- Qué se comprueba ---
+19 casos, de 1 a 1000 variables y de 1 a 12 ecuaciones (lista completa en
+resumen.txt y en el script):
+- E1, E2: ejemplos del enunciado. Además del error, se comparan los valores:
+  grad f(1, 2, 3) = (8, 15, 8) y J = [6 3 3; 4 27 54; 9 24 25].
+- G1 ... G1000: gradiente de 1, 3, 10, 50, 200, 500 y 1000 variables.
+- J1 ... J3XL: Jacobiano de 1, 3, 5 y 12 ecuaciones, hasta 1000 variables
+  x 3 ecuaciones.
+- Casos límite: G1 (una variable), G50_d09 y G200_d01 (densidad 0,9 y 0,1),
+  G50_m3 y J5_m2 (menos monomios que hilos).
+- Con -ent (punto 1 o -1, resultado entero): se exige error 0. G200_r y
+  J3M_r, y los ejemplos del enunciado, van sin -ent: tolerancia 1e-9.
+
+Cada caso, con cada nivel, se lanza dos veces:
+- A (salida_<nivel>_<caso>_A.txt): secuencial, versiones OpenMP con 3 y 12
+  hilos, y los dos kernels de la GPU con bloques 32 y 256, memoria normal.
+  En G500 y J12, solo 12 hilos; en G1000 y J3XL, solo 12 hilos y
+  omp_basico, omp_collapse y omp_dynamic.
+- B (salida_<nivel>_<caso>_B.txt): solo la GPU, cuda_hilo y cuda_bloque_t
+  (-tras), con -pin y bloque 1024.
+
+--- Resultado ---
+Todo correcto: 19 casos x 4 niveles, 1776 resultados comparados con la
+secuencial, 0 fallos (las 152 salidas dicen "todos correctos").
+- Con -ent: 120 salidas con error 0 exacto (CPU y GPU, con todos los niveles).
+- Sin -ent: error máximo 1,6e-15 (tolerancia 1e-9).
+
+Registros por hilo que da ptxas (compilacion_O*.txt):
+   nivel   cuda_bloque   cuda_hilo
+   -O0         49           44
+   -O1         42           38
+   -O2         42           39
+   -O3         42           39
+
+Ficheros: resumen.txt (una línea por caso y nivel), entorno.txt,
+compilacion_O0.txt ... compilacion_O3.txt y las 152 salidas.

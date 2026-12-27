@@ -1,0 +1,49 @@
+./pp_gpu grad -r 10 20 -ent -V cuda_hilo,cuda_bloque -tras -pin -b 1024 -R 1 -it 1
+==============================================================
+ GRADIENTE | n = 10 variables, 1 ecuacion(es), 20 monomios en total
+ Punto entero (1 o -1): verificacion exacta (tolerancia 0)
+ Entorno: 12 procesadores logicos, 12 hilos maximos. Compilado con -O3
+==============================================================
+
+Funcion de partida:
+f = -2*x4^2*x6^2*x7^2*x8^2 - 7*x1^2*x2^3*x3*x4^3*x5^2*x7^3*x10^3 + 4*x2^2*x5^3*x6^2*x9 + 2*x3^3*x4^2*x5*x9^3*x10 + 5*x2*x6^3*x8^2*x9 - 6*x1^3*x2^2*x7^2*x8 - x3*x5*x6^2*x7^2*x8^3*x9*x10^2 - 6*x1*x6*x7*x8^3*x9 + 5*x1^3*x2*x3^3*x4^3 + 7*x2^3*x3^2*x7^3*x9^2*x10^3 - 5*x1^3*x4^3*x5*x7^3*x9^3*x10 - 8*x6^3 - 3*x4^3*x7*x8*x9^3*x10^3 - 4*x2^3*x5*x7^3*x10 + 9*x1*x4^3*x5^3*x6^2*x7^2*x8^3 + 8*x1^2*x4^2*x5*x8*x9^3 - 7*x1*x5^3*x6*x7*x8^2*x9^2*x10^2 + 3*x2*x3*x7^3*x9^3 - 7*x2*x4^3*x6^2*x7*x9*x10 + 7*x1^2*x2^3*x3*x9*x10^3
+
+PASO 1. Derivadas parciales
+  df/dx1 = -14*x1*x2^3*x3*x4^3*x5^2*x7^3*x10^3 - 18*x1^2*x2^2*x7^2*x8 - 6*x6*x7*x8^3*x9 + 15*x1^2*x2*x3^3*x4^3 - 15*x1^2*x4^3*x5*x7^3*x9^3*x10 + 9*x4^3*x5^3*x6^2*x7^2*x8^3 + 16*x1*x4^2*x5*x8*x9^3 - 7*x5^3*x6*x7*x8^2*x9^2*x10^2 + 14*x1*x2^3*x3*x9*x10^3
+  df/dx2 = -21*x1^2*x2^2*x3*x4^3*x5^2*x7^3*x10^3 + 8*x2*x5^3*x6^2*x9 + 5*x6^3*x8^2*x9 - 12*x1^3*x2*x7^2*x8 + 5*x1^3*x3^3*x4^3 + 21*x2^2*x3^2*x7^3*x9^2*x10^3 - 12*x2^2*x5*x7^3*x10 + 3*x3*x7^3*x9^3 - 7*x4^3*x6^2*x7*x9*x10 + 21*x1^2*x2^2*x3*x9*x10^3
+  df/dx3 = -7*x1^2*x2^3*x4^3*x5^2*x7^3*x10^3 + 6*x3^2*x4^2*x5*x9^3*x10 - x5*x6^2*x7^2*x8^3*x9*x10^2 + 15*x1^3*x2*x3^2*x4^3 + 14*x2^3*x3*x7^3*x9^2*x10^3 + 3*x2*x7^3*x9^3 + 7*x1^2*x2^3*x9*x10^3
+  df/dx4 = -4*x4*x6^2*x7^2*x8^2 - 21*x1^2*x2^3*x3*x4^2*x5^2*x7^3*x10^3 + 4*x3^3*x4*x5*x9^3*x10 + 15*x1^3*x2*x3^3*x4^2 - 15*x1^3*x4^2*x5*x7^3*x9^3*x10 - 9*x4^2*x7*x8*x9^3*x10^3 + 27*x1*x4^2*x5^3*x6^2*x7^2*x8^3 + 16*x1^2*x4*x5*x8*x9^3 - 21*x2*x4^2*x6^2*x7*x9*x10
+  df/dx5 = -14*x1^2*x2^3*x3*x4^3*x5*x7^3*x10^3 + 12*x2^2*x5^2*x6^2*x9 + 2*x3^3*x4^2*x9^3*x10 - x3*x6^2*x7^2*x8^3*x9*x10^2 - 5*x1^3*x4^3*x7^3*x9^3*x10 - 4*x2^3*x7^3*x10 + 27*x1*x4^3*x5^2*x6^2*x7^2*x8^3 + 8*x1^2*x4^2*x8*x9^3 - 21*x1*x5^2*x6*x7*x8^2*x9^2*x10^2
+  df/dx6 = -4*x4^2*x6*x7^2*x8^2 + 8*x2^2*x5^3*x6*x9 + 15*x2*x6^2*x8^2*x9 - 2*x3*x5*x6*x7^2*x8^3*x9*x10^2 - 6*x1*x7*x8^3*x9 - 24*x6^2 + 18*x1*x4^3*x5^3*x6*x7^2*x8^3 - 7*x1*x5^3*x7*x8^2*x9^2*x10^2 - 14*x2*x4^3*x6*x7*x9*x10
+  df/dx7 = -4*x4^2*x6^2*x7*x8^2 - 21*x1^2*x2^3*x3*x4^3*x5^2*x7^2*x10^3 - 12*x1^3*x2^2*x7*x8 - 2*x3*x5*x6^2*x7*x8^3*x9*x10^2 - 6*x1*x6*x8^3*x9 + 21*x2^3*x3^2*x7^2*x9^2*x10^3 - 15*x1^3*x4^3*x5*x7^2*x9^3*x10 - 3*x4^3*x8*x9^3*x10^3 - 12*x2^3*x5*x7^2*x10 + 18*x1*x4^3*x5^3*x6^2*x7*x8^3 - 7*x1*x5^3*x6*x8^2*x9^2*x10^2 + 9*x2*x3*x7^2*x9^3 - 7*x2*x4^3*x6^2*x9*x10
+  df/dx8 = -4*x4^2*x6^2*x7^2*x8 + 10*x2*x6^3*x8*x9 - 6*x1^3*x2^2*x7^2 - 3*x3*x5*x6^2*x7^2*x8^2*x9*x10^2 - 18*x1*x6*x7*x8^2*x9 - 3*x4^3*x7*x9^3*x10^3 + 27*x1*x4^3*x5^3*x6^2*x7^2*x8^2 + 8*x1^2*x4^2*x5*x9^3 - 14*x1*x5^3*x6*x7*x8*x9^2*x10^2
+  df/dx9 = 4*x2^2*x5^3*x6^2 + 6*x3^3*x4^2*x5*x9^2*x10 + 5*x2*x6^3*x8^2 - x3*x5*x6^2*x7^2*x8^3*x10^2 - 6*x1*x6*x7*x8^3 + 14*x2^3*x3^2*x7^3*x9*x10^3 - 15*x1^3*x4^3*x5*x7^3*x9^2*x10 - 9*x4^3*x7*x8*x9^2*x10^3 + 24*x1^2*x4^2*x5*x8*x9^2 - 14*x1*x5^3*x6*x7*x8^2*x9*x10^2 + 9*x2*x3*x7^3*x9^2 - 7*x2*x4^3*x6^2*x7*x10 + 7*x1^2*x2^3*x3*x10^3
+  df/dx10 = -21*x1^2*x2^3*x3*x4^3*x5^2*x7^3*x10^2 + 2*x3^3*x4^2*x5*x9^3 - 2*x3*x5*x6^2*x7^2*x8^3*x9*x10 + 21*x2^3*x3^2*x7^3*x9^2*x10^2 - 5*x1^3*x4^3*x5*x7^3*x9^3 - 9*x4^3*x7*x8*x9^3*x10^2 - 4*x2^3*x5*x7^3 - 14*x1*x5^3*x6*x7*x8^2*x9^2*x10 - 7*x2*x4^3*x6^2*x7*x9 + 21*x1^2*x2^3*x3*x9*x10^2
+
+PASO 2. Gradiente
+  grad f = (-14*x1*x2^3*x3*x4^3*x5^2*x7^3*x10^3 - 18*x1^2*x2^2*x7^2*x8 - 6*x6*x7*x8^3*x9 + 15*x1^2*x2*x3^3*x4^3 - 15*x1^2*x4^3*x5*x7^3*x9^3*x10 + 9*x4^3*x5^3*x6^2*x7^2*x8^3 + 16*x1*x4^2*x5*x8*x9^3 - 7*x5^3*x6*x7*x8^2*x9^2*x10^2 + 14*x1*x2^3*x3*x9*x10^3, -21*x1^2*x2^2*x3*x4^3*x5^2*x7^3*x10^3 + 8*x2*x5^3*x6^2*x9 + 5*x6^3*x8^2*x9 - 12*x1^3*x2*x7^2*x8 + 5*x1^3*x3^3*x4^3 + 21*x2^2*x3^2*x7^3*x9^2*x10^3 - 12*x2^2*x5*x7^3*x10 + 3*x3*x7^3*x9^3 - 7*x4^3*x6^2*x7*x9*x10 + 21*x1^2*x2^2*x3*x9*x10^3, -7*x1^2*x2^3*x4^3*x5^2*x7^3*x10^3 + 6*x3^2*x4^2*x5*x9^3*x10 - x5*x6^2*x7^2*x8^3*x9*x10^2 + 15*x1^3*x2*x3^2*x4^3 + 14*x2^3*x3*x7^3*x9^2*x10^3 + 3*x2*x7^3*x9^3 + 7*x1^2*x2^3*x9*x10^3, -4*x4*x6^2*x7^2*x8^2 - 21*x1^2*x2^3*x3*x4^2*x5^2*x7^3*x10^3 + 4*x3^3*x4*x5*x9^3*x10 + 15*x1^3*x2*x3^3*x4^2 - 15*x1^3*x4^2*x5*x7^3*x9^3*x10 - 9*x4^2*x7*x8*x9^3*x10^3 + 27*x1*x4^2*x5^3*x6^2*x7^2*x8^3 + 16*x1^2*x4*x5*x8*x9^3 - 21*x2*x4^2*x6^2*x7*x9*x10, -14*x1^2*x2^3*x3*x4^3*x5*x7^3*x10^3 + 12*x2^2*x5^2*x6^2*x9 + 2*x3^3*x4^2*x9^3*x10 - x3*x6^2*x7^2*x8^3*x9*x10^2 - 5*x1^3*x4^3*x7^3*x9^3*x10 - 4*x2^3*x7^3*x10 + 27*x1*x4^3*x5^2*x6^2*x7^2*x8^3 + 8*x1^2*x4^2*x8*x9^3 - 21*x1*x5^2*x6*x7*x8^2*x9^2*x10^2, -4*x4^2*x6*x7^2*x8^2 + 8*x2^2*x5^3*x6*x9 + 15*x2*x6^2*x8^2*x9 - 2*x3*x5*x6*x7^2*x8^3*x9*x10^2 - 6*x1*x7*x8^3*x9 - 24*x6^2 + 18*x1*x4^3*x5^3*x6*x7^2*x8^3 - 7*x1*x5^3*x7*x8^2*x9^2*x10^2 - 14*x2*x4^3*x6*x7*x9*x10, -4*x4^2*x6^2*x7*x8^2 - 21*x1^2*x2^3*x3*x4^3*x5^2*x7^2*x10^3 - 12*x1^3*x2^2*x7*x8 - 2*x3*x5*x6^2*x7*x8^3*x9*x10^2 - 6*x1*x6*x8^3*x9 + 21*x2^3*x3^2*x7^2*x9^2*x10^3 - 15*x1^3*x4^3*x5*x7^2*x9^3*x10 - 3*x4^3*x8*x9^3*x10^3 - 12*x2^3*x5*x7^2*x10 + 18*x1*x4^3*x5^3*x6^2*x7*x8^3 - 7*x1*x5^3*x6*x8^2*x9^2*x10^2 + 9*x2*x3*x7^2*x9^3 - 7*x2*x4^3*x6^2*x9*x10, -4*x4^2*x6^2*x7^2*x8 + 10*x2*x6^3*x8*x9 - 6*x1^3*x2^2*x7^2 - 3*x3*x5*x6^2*x7^2*x8^2*x9*x10^2 - 18*x1*x6*x7*x8^2*x9 - 3*x4^3*x7*x9^3*x10^3 + 27*x1*x4^3*x5^3*x6^2*x7^2*x8^2 + 8*x1^2*x4^2*x5*x9^3 - 14*x1*x5^3*x6*x7*x8*x9^2*x10^2, 4*x2^2*x5^3*x6^2 + 6*x3^3*x4^2*x5*x9^2*x10 + 5*x2*x6^3*x8^2 - x3*x5*x6^2*x7^2*x8^3*x10^2 - 6*x1*x6*x7*x8^3 + 14*x2^3*x3^2*x7^3*x9*x10^3 - 15*x1^3*x4^3*x5*x7^3*x9^2*x10 - 9*x4^3*x7*x8*x9^2*x10^3 + 24*x1^2*x4^2*x5*x8*x9^2 - 14*x1*x5^3*x6*x7*x8^2*x9*x10^2 + 9*x2*x3*x7^3*x9^2 - 7*x2*x4^3*x6^2*x7*x10 + 7*x1^2*x2^3*x3*x10^3, -21*x1^2*x2^3*x3*x4^3*x5^2*x7^3*x10^2 + 2*x3^3*x4^2*x5*x9^3 - 2*x3*x5*x6^2*x7^2*x8^3*x9*x10 + 21*x2^3*x3^2*x7^3*x9^2*x10^2 - 5*x1^3*x4^3*x5*x7^3*x9^3 - 9*x4^3*x7*x8*x9^3*x10^2 - 4*x2^3*x5*x7^3 - 14*x1*x5^3*x6*x7*x8^2*x9^2*x10 - 7*x2*x4^3*x6^2*x7*x9 + 21*x1^2*x2^3*x3*x9*x10^2)
+
+PASO 3. Evaluacion en el punto (1, -1, 1, 1, 1, 1, -1, -1, 1, 1)
+  grad f = (-34, 27, -5, -94, -12, -64, 5, 47, 5, -18)
+
+Resultado calculado en 0.006 ms y guardado en memoria.
+
+Tiempos: mediana de 1 repeticiones, 1 calculos por medida
+Tiempo secuencial: 0.000004 s
+Chunk de static/dynamic/guided: 0 (el de OpenMP por defecto)
+
+  version          P  ext x int       T (s)   Speedup    Efic.    Overhead   Deseq     Error
+  secuencial       1   1x1     0.000004     1.000    1.000    0.000000    1.00   0.0e+00 OK
+
+  GPU con CUDA (cuda_v3, gradiente): cuda_hilo, un hilo por derivada; cuda_bloque, un bloque por derivada
+  GPU: NVIDIA GeForce RTX 2080 Ti, compute capability 7.5, 68 SM, 11012 MiB, max. 1024 hilos por bloque
+  CUDA: driver 12.2, runtime 12.6. Contexto creado en 210.3 ms (no entra en las medidas)
+  Memoria en la GPU: 0.00 MiB (funcion 0.00 MiB, punto 0.3 KiB, gradiente 0.1 KiB). Host: pinned (cudaMallocHost). Reserva: 1.80 ms
+  Exponentes traspuestos en la CPU: 0.00 ms (una vez, no entra en las medidas)
+  Tiempos de una medida (1 calculos) en segundos
+  version       bloque  grid  potencias  CPU>GPU f  CPU>GPU p     kernel    GPU>CPU      total  Sp kern.  Sp total     Error
+  cuda_hilo       1024     1   0.000000   0.000024   0.000009   0.000020   0.000012   0.000075      0.20      0.05   0.0e+00 OK
+  cuda_bloque_t   1024    10   0.000000   0.000022   0.000008   0.000013   0.000010   0.000059      0.33      0.07   0.0e+00 OK
+
+Verificacion automatica: 2 resultado(s) comparado(s) con la secuencial, todos correctos (error maximo 0.0e+00, tolerancia 0, exacta)
+Resultado en memoria: 1 punto(s) calculado(s) y 2 lectura(s) sin recalcular.
