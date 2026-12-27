@@ -217,6 +217,36 @@ anidado ecuaciones × variables con 12 hilos (3 ejecuciones sin afinidad y 3 con
 `OMP_PLACES=cores OMP_PROC_BIND=spread,close`). Deja
 `resultados/jacobiano_<fecha>/` con un `resumen.txt` y un `.tar.gz`.
 
+### Batería de corrección
+
+```bash
+./herramientas/bateria.sh            # niveles -O0, -O1, -O2 y -O3
+./herramientas/bateria.sh -O2        # solo un nivel
+```
+
+Comprueba que la secuencial, OpenMP y CUDA dan exactamente lo mismo, de pequeño
+a grande:
+- **Casos**: 19, de 1 a 1000 variables y de 1 a 12 ecuaciones:
+  - los ejemplos del enunciado, comparados también con sus valores (8, 15, 8) y
+    J = [6 3 3; 4 27 54; 9 24 25];
+  - casos límite: una sola variable, densidad 0,1 y 0,9, y menos monomios que
+    hilos.
+
+  Casi todos llevan `-ent`, así que se exige error 0.
+- **Niveles**: compila cada nivel con `make OPT=...` y, en cada caso, lanza dos
+  ejecuciones:
+  - A: secuencial, OpenMP (3 y 12 hilos) y los dos kernels con bloques 32 y 256;
+  - B: solo la GPU, con `-tras`, `-pin` y bloque 1024.
+- **Sin GPU**: si no hay GPU (o no hay nvcc), usa `./pp` y comprueba solo la CPU.
+- **Fallos**: se para en el primer fallo y dice por qué (código de salida 1).
+- **Una medida a la vez**: no arranca si ya hay otra batería o un benchmark en
+  marcha (`resultados/.en_curso`) o si hay un `./pp` o `./pp_gpu` ejecutándose en
+  el servidor. Si la carga es alta, avisa.
+- **Resultado**: deja `resultados/bateria_<fecha>/` con `resumen.txt` (una línea
+  por caso y nivel), `entorno.txt`, la compilación y las salidas, más un
+  `.tar.gz`.
+- **No mide tiempos** (`-R 1 -it 1`); eso lo hace el benchmark.
+
 ## Estructura del repositorio
 
 | Ruta | Contenido |
@@ -228,6 +258,7 @@ anidado ecuaciones × variables con 12 hilos (3 ejecuciones sin afinidad y 3 con
 | `herramientas/comparar_versiones.sh` | Mide dos versiones seguidas y resume la comparación |
 | `herramientas/medir_puntos.sh` | Medidas con varios puntos de evaluación (desde v4) |
 | `herramientas/medir_jacobiano.sh` | Medidas del Jacobiano con pocas y con muchas ecuaciones |
+| `herramientas/bateria.sh` | Batería de corrección: secuencial, OpenMP y CUDA, de 1 a 1000 variables y de -O0 a -O3 |
 | `mediciones/<fecha>_luna/` | Resultados guardados de cada medición en el servidor |
 | `prototipos/` | Primera implementación (evaluación en varios puntos), guardada como referencia; ver su README |
 
@@ -260,3 +291,4 @@ anidado ecuaciones × variables con 12 hilos (3 ejecuciones sin afinidad y 3 con
 | revisión de memoria | `make revision` (AddressSanitizer y UndefinedBehaviorSanitizer con `-O3`) y `make revision_gpu` (`compute-sanitizer`). `gpu_liberar()` destruye el contexto CUDA al final (`cudaDeviceReset`) para que se puedan comprobar las fugas de la GPU |
 | cuda_v3 | Jacobiano en la GPU (apartado 2.1.3): los dos kernels calculan las K·n derivadas de un sistema de K ecuaciones (el gradiente es el caso K = 1); `./pp_gpu jac` ya mide la GPU. `make prueba_gpu` y `make revision_gpu` añaden casos del Jacobiano |
 | niveles de optimización | Variable `OPT` en el Makefile (`make OPT=-O0` … `-O3`) para gcc y nvcc, nivel mostrado al empezar, `make prueba_niveles` y `make prueba_niveles_gpu` |
+| batería | `herramientas/bateria.sh`: batería de corrección con 19 casos (de 1 a 1000 variables, de 1 a 12 ecuaciones), las tres implementaciones y los cuatro niveles de optimización; se para en el primer fallo |
