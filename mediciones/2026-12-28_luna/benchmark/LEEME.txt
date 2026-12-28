@@ -26,6 +26,7 @@ Ficheros:
 - salida_<caso>_<a|b|c|d>.txt: a = secuencial, OpenMP con 1 a 12 hilos y
   los dos kernels (memoria normal); b = los dos kernels con -pin;
   c = cuda_bloque con -tras; d = -tras -pin.
+- OCUPACION.txt: análisis de ocupación de los dos kernels (parte opcional).
 - prueba_enunciado.txt, entorno.txt, carga.txt, vmstat.txt y
   gpu_monitor.csv (estado, frecuencia, temperatura y uso de la GPU cada 5 s).
 

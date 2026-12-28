@@ -1,0 +1,114 @@
+Análisis de ocupación de los dos kernels (parte opcional de 2.1.2)
+Datos: registros de ptxas (niveles/registros.txt) y tiempos del kernel de
+este benchmark (gpu.csv). Límites de la GPU, RTX 2080 Ti (Turing, compute
+capability 7.5), según la guía de NVIDIA "Turing Tuning Guide":
+  - 68 SM, 4 planificadores de warps por SM;
+  - como máximo 32 warps (1024 hilos) y 16 bloques por SM;
+  - 64K registros de 32 bits por SM (hasta 255 por hilo), que se reparten
+    por warps en unidades de 256;
+  - 64 KB de memoria compartida por SM;
+  - solo 2 unidades de doble precisión (FP64) por SM.
+
+--- 1. Ocupación teórica (cuántos warps caben a la vez en un SM) ---
+Recursos por hilo y por bloque:
+  - cuda_hilo: 39 registros (44 con -O0), sin memoria compartida.
+  - cuda_bloque: 42 registros (49 con -O0) y B*8 bytes de memoria
+    compartida (8 KB con B = 1024).
+
+Registros por warp = 32 hilos x 42 = 1344, redondeado a 1536 -> caben
+65536 / 1536 = 42 warps; con 39 registros, 51 warps. Hacen falta 64
+registros o más por hilo para que los registros bajen la ocupación por
+debajo de 32 warps, así que en estos kernels NUNCA limitan, tampoco con
+-O0 (49 registros: 36 warps). La memoria compartida tampoco: como
+mucho, 8 KB de 64 KB.
+
+  bloque  warps/bloque  bloques/SM  warps/SM  ocupación   lo que limita
+    32         1           16          16        50 %     16 bloques por SM
+    64         2           16          32       100 %     warps y bloques
+   128         4            8          32       100 %     warps (32 por SM)
+   256         8            4          32       100 %     warps
+   512        16            2          32       100 %     warps
+  1024        32            1          32       100 %     warps
+
+Es igual para los dos kernels y para los cuatro niveles de optimización.
+Solo el bloque de 32 hilos baja la ocupación teórica (al 50 %), porque un
+SM no admite más de 16 bloques.
+
+--- 2. Ocupación real: cuántos warps se lanzan de verdad ---
+La ocupación teórica es un máximo: solo se alcanza si se lanzan bloques
+suficientes para llenar los 68 SM (68 x 32 = 2176 warps).
+
+cuda_hilo lanza un hilo por derivada: n hilos en el gradiente y K*n en el
+Jacobiano. En XL son 1000 hilos = 32 warps, el 1,5 % de lo que cabe en
+la GPU. Además, el tamaño de bloque decide entre cuántos SM se reparten:
+
+  XL, cuda_hilo   bloque   bloques = SM usados   warps por SM   kernel
+                    32            32                  1          188,7 ms
+                    64            16                  2          187,0 ms
+                   128             8                  4          209,3 ms
+                   256             4                  8          338,9 ms
+                   512             2                 16          645,3 ms
+                  1024             1                 32         1333,8 ms
+
+- Con 1 o 2 warps por SM el tiempo no cambia: cada warp hace una cadena
+  muy larga de multiplicaciones que dependen unas de otras, y lo que
+  cuenta es lo que tarda esa cadena (la latencia).
+- A partir de unos 4 warps por SM, cada vez que los warps se concentran
+  en la mitad de SM el tiempo se duplica (339 -> 645 -> 1334 ms): las dos
+  unidades FP64 de cada SM ya están llenas y el trabajo de esos warps
+  tiene que pasar por ellas.
+- Por eso el mejor bloque de cuda_hilo es el más pequeño (32 o 64): usa
+  más SM. Ni así llega lejos, porque solo hay n hilos para 68 SM.
+- En el Jacobiano (K*n hilos) mejora: J3XL tiene 3000 hilos (94 warps) y
+  con bloque 32 o 64 ocupa 47-68 SM. Es casi 3 veces más rápido que XL
+  con el mismo trabajo (62 frente a 187 ms).
+
+cuda_bloque lanza un bloque por derivada (K*n bloques de B hilos):
+  - S (50 bloques): no llega a llenar los 68 SM (usa 50).
+  - M (200 bloques): con B = 256 caben 4 bloques por SM -> 272 a la vez,
+    así que los 200 entran en una sola tanda ("onda"), con el 74 % de los
+    warps de la GPU ocupados. Con B >= 512, el 100 %.
+  - L, XL, J3 y J3XL (500 a 3000 bloques): la GPU está llena (92-100 %
+    de los warps) desde B = 128, y desde B = 64 en XL y J3XL. Los bloques
+    se ejecutan en varias ondas (hasta 44 en J3XL con B = 1024).
+
+  Tiempo del kernel cuda_bloque_t (-tras) en XL, memoria normal:
+    B = 32: 19,6 ms   64: 21,2   128: 19,9   256: 19,6   512: 19,4   1024: 19,9
+
+  Es casi constante, aunque con B = 32 solo se ocupa el 46 % de la GPU
+  (16 warps por SM). La ocupación ya no es lo que limita: con unos 4 warps
+  por SM las unidades FP64 están llenas (lo mismo que en cuda_hilo), y
+  cuda_bloque tiene muchos más.
+  En los casos medianos, B = 32 sí va más lento (M: 0,45 frente a
+  0,26 ms; L: 8,2 frente a 6,0 ms): hay pocos warps por SM (en M, unos 3)
+  para tener las unidades FP64 ocupadas mientras se espera a la memoria.
+
+--- 3. Qué limita de verdad: la doble precisión ---
+En cada derivada de un monomio con x_i, el kernel multiplica los n
+factores. Con densidad 0,5 eso son unos M x n^2 / 2 productos en double:
+en XL, 4000 x 1000^2 / 2 = 2.000 millones.
+
+  - Máximo de la GPU en productos double: 68 SM x 2 unidades x 1,86 GHz
+    (frecuencia medida en gpu_monitor.csv) = unos 253.000 millones por
+    segundo.
+  - cuda_bloque_t en XL: 2.000 millones en 19,4 ms = unos 103.000 millones
+    por segundo, el 41 % del máximo.
+  - cuda_hilo con bloque 1024 (un solo SM): 2.000 millones en 1,334 s =
+    1.500 millones por segundo, el 40 % del máximo de un SM
+    (2 x 1,86 GHz = 3.720 millones).
+
+Los dos kernels llegan a la misma fracción (40 %) de la doble precisión de
+los SM que usan. El resto se va en las instrucciones que acompañan a cada
+producto: leer el exponente, leer la potencia y calcular sus índices.
+Conclusiones:
+  - El tamaño de bloque importa sobre todo por cuántos SM se usan, no por
+    la ocupación: en cuda_bloque, cualquier bloque de 128 a 1024 da lo
+    mismo.
+  - Una GPU de cálculo científico (con muchas más unidades FP64 por SM)
+    o usar float en lugar de double aceleraría el kernel. Con float la
+    RTX 2080 Ti tiene 32 veces más unidades, pero se perdería precisión:
+    el error relativo subiría a unos 1e-7 y no pasaría la tolerancia de
+    1e-9 que usamos.
+  - Los registros de más con -O0 (49 frente a 42) no cambian la
+    ocupación; el -O0 de la GPU va un poco más lento (14-23 %) porque
+    ejecuta más instrucciones, no porque quepan menos warps.
