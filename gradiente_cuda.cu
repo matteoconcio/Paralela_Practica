@@ -1,27 +1,32 @@
 /* ==================================================================
-   GRADIENTE EN GPU CON CUDA (apartado 2.1.2) - cuda_v2
+   GRADIENTE Y JACOBIANO EN GPU CON CUDA (apartados 2.1.2 y 2.1.3) - cuda_v3
    Dos kernels con el mismo algoritmo que derivada_parcial()
-   (sistema.h) y todo en double, como en la CPU:
-   - cuda_hilo (cuda_v1): un hilo por derivada. El hilo i calcula
-     g[i] = df/dx_i recorriendo los M monomios.
+   (sistema.h) y todo en double, como en la CPU. Los dos calculan el
+   Jacobiano de un sistema de K ecuaciones (K = s->neq) y n variables:
+   K*n derivadas, una por casilla c = e*n + i (ecuación e, variable i),
+   en el mismo orden que s->res. El gradiente es el caso K = 1.
+   - cuda_hilo (cuda_v1): un hilo por derivada. El hilo c recorre los
+     monomios de la ecuación e.
    - cuda_bloque (cuda_v2): un bloque por derivada. Los hilos del
-     bloque i se reparten los M monomios y suman sus resultados
-     parciales en memoria compartida (__shared__).
+     bloque c se reparten los monomios de la ecuación e y suman sus
+     resultados parciales en memoria compartida (__shared__).
 
    Memoria:
    - GPU (memoria global, cudaMalloc una sola vez):
-       d_coef [M], d_expo [M*n], d_pot [n*(maxe+1)], d_g [n]
+       d_coef [M], d_expo [M*n], d_ini [K+1], d_pot [n*(maxe+1)],
+       d_g [K*n]
    - CPU, desde donde se copia:
        normal: coef y expo del propio Sistema (malloc) y dos búferes
                malloc para la tabla de potencias y el gradiente.
-       -pin:   las mismas cuatro zonas en memoria no paginable
+       -pin:   las mismas zonas en memoria no paginable
                (cudaMallocHost); la función se copia ahí una vez,
                fuera de las medidas.
        -tras:  además, una copia traspuesta de expo para cuda_bloque,
                que se prepara una vez, fuera de las medidas. En la GPU
                ocupa el mismo d_expo: cada cálculo copia la que usa.
-   Cada cálculo: potencias (CPU) -> copia de la función y del punto
-   (CPU->GPU) -> kernel -> copia del gradiente (GPU->CPU).
+   Cada cálculo: potencias (CPU) -> copia de la función (coef, expo e
+   ini) y del punto (CPU->GPU) -> kernel -> copia del resultado
+   (GPU->CPU).
    ================================================================== */
 #include <stdio.h>
 #include <stdlib.h>
@@ -45,36 +50,42 @@ extern "C" double omp_get_wtime(void);
 
 /* ---------------------------- memoria --------------------------- */
 static double *d_coef, *d_pot, *d_g;          /* GPU */
-static int    *d_expo;
+static int    *d_expo, *d_ini;
 static const double *h_coef;                  /* CPU: origen de las copias */
-static const int    *h_expo;
+static const int    *h_expo, *h_ini;
 static int          *h_expo_t;                /* expo traspuesta (solo con -tras) */
 static double *h_pot, *h_g;
 static double *p_coef;                        /* copias pinned (solo con -pin) */
-static int    *p_expo;
+static int    *p_expo, *p_ini;
 static int     g_pinned;
-static size_t  b_coef, b_expo, b_pot, b_g;    /* tamaños en bytes */
+static size_t  b_coef, b_expo, b_ini, b_pot, b_g;   /* tamaños en bytes */
 static int     g_max_bloque = 1024;
 
 #define CALENTAR_S 1.0                         /* calentamiento antes de medir (s) */
 
-/* ----------------------------- kernel ----------------------------
-   Lecturas de memoria de un warp en el monomio t:
+/* ----------------------------- kernels ---------------------------
+   Un hilo por derivada: el hilo c calcula g[c] = d f_e / dx_i, con
+   e = c / n e i = c % n, recorriendo los monomios de la ecuación e
+   (t en [ini[e], ini[e+1])). Hilos consecutivos son variables
+   consecutivas de la misma ecuación (salvo en el paso de una ecuación
+   a la siguiente), así que en el monomio t:
    - expo[t*n + i]: hilos consecutivos, direcciones consecutivas
      (acceso coalescido);
    - expo[t*n + v]: la misma dirección para todo el warp (una lectura
      que se reparte a los 32 hilos);
    - pot: tabla pequeña, solo lectura (const __restrict__).          */
-__global__ void k_grad_hilo(int n, int M, int S,
+__global__ void k_grad_hilo(int n, int K, int S,
+                            const int    *__restrict__ ini,
                             const double *__restrict__ coef,
                             const int    *__restrict__ expo,
                             const double *__restrict__ pot,
                             double       *__restrict__ g)
 {
-    const int i = blockIdx.x * blockDim.x + threadIdx.x;
-    if (i >= n) return;                         /* hilos de sobra del último bloque */
+    const int c = blockIdx.x * blockDim.x + threadIdx.x;
+    if (c >= K * n) return;                     /* hilos de sobra del último bloque */
+    const int ec = c / n, i = c - ec * n;       /* ecuación y variable */
     double acum = 0.0;
-    for (int t = 0; t < M; t++) {
+    for (int t = ini[ec]; t < ini[ec + 1]; t++) {
         const int *e = expo + (size_t)t * n;
         const int ei = e[i];
         if (ei == 0) continue;                  /* no depende de x_i */
@@ -83,12 +94,14 @@ __global__ void k_grad_hilo(int n, int M, int S,
             prod *= pot[v * S + e[v] - (v == i)];   /* x_i baja 1 grado */
         acum += prod;
     }
-    g[i] = acum;
+    g[c] = acum;
 }
 
-/* Un bloque por derivada: el bloque i calcula g[i] = df/dx_i.
-   1) Reparto cíclico de los monomios: el hilo h hace h, h+B, h+2B...
-      (B = hilos por bloque). Si M < B, los hilos de sobra suman 0.
+/* Un bloque por derivada: el bloque c calcula g[c] = d f_e / dx_i,
+   con e = c / n e i = c % n (el grid tiene K*n bloques).
+   1) Reparto cíclico de los monomios de la ecuación e: el hilo h hace
+      ini[e]+h, ini[e]+h+B... (B = hilos por bloque). Si la ecuación
+      tiene menos de B monomios, los hilos de sobra suman 0.
    2) Cada hilo deja su suma parcial en memoria compartida.
    3) Reducción en árbol: en cada paso se suman por parejas, así que
       hay log2(B) pasos en lugar de B-1 sumas seguidas. La barrera de
@@ -96,24 +109,27 @@ __global__ void k_grad_hilo(int n, int M, int S,
    'parcial' se dimensiona al lanzar el kernel (B doubles): cada bloque
    ocupa solo la memoria compartida que necesita.
 
-   Exponente de x_v en el monomio t: expo[t*pt + v*pv].
+   Exponente de x_v en el monomio t (índice global, de 0 a M-1):
+   expo[t*pt + v*pv].
    - original   (pt = n, pv = 1): hilos consecutivos leen monomios
      consecutivos, separados n posiciones (acceso no coalescido);
    - traspuesta (pt = 1, pv = M): hilos consecutivos, direcciones
      consecutivas (acceso coalescido).
    Es el mismo kernel en los dos casos: solo cambia el orden de expo. */
-__global__ void k_grad_bloque(int n, int M, int S, int pt, int pv,
+__global__ void k_grad_bloque(int n, int S, int pt, int pv,
+                              const int    *__restrict__ ini,
                               const double *__restrict__ coef,
                               const int    *__restrict__ expo,
                               const double *__restrict__ pot,
                               double       *__restrict__ g)
 {
     extern __shared__ double parcial[];         /* [B] sumas parciales */
-    const int i = blockIdx.x;                   /* variable de este bloque */
+    const int c = blockIdx.x;                   /* casilla de este bloque */
+    const int ec = c / n, i = c - ec * n;       /* ecuación y variable */
     const int h = threadIdx.x, B = blockDim.x;
 
     double acum = 0.0;
-    for (int t = h; t < M; t += B) {
+    for (int t = ini[ec] + h; t < ini[ec + 1]; t += B) {
         const int *e = expo + (size_t)t * pt;
         const int ei = e[(size_t)i * pv];
         if (ei == 0) continue;                  /* no depende de x_i */
@@ -130,7 +146,7 @@ __global__ void k_grad_bloque(int n, int M, int S, int pt, int pv,
             parcial[h] += parcial[h + paso];
         __syncthreads();
     }
-    if (h == 0) g[i] = parcial[0];
+    if (h == 0) g[c] = parcial[0];
 }
 
 /* --------------------------- funciones --------------------------- */
@@ -170,21 +186,23 @@ extern "C" int gpu_max_bloque(void) { return g_max_bloque; }
 
 extern "C" int gpu_grid(const Sistema *s, KernelGPU kernel, int bloque)
 {
-    if (kernel == GPU_BLOQUE) return s->n;      /* un bloque por derivada */
-    return (s->n + bloque - 1) / bloque;        /* un hilo por derivada   */
+    const int nd = s->neq * s->n;               /* derivadas: K*n          */
+    if (kernel == GPU_BLOQUE) return nd;        /* un bloque por derivada */
+    return (nd + bloque - 1) / bloque;          /* un hilo por derivada   */
 }
 
 extern "C" double gpu_preparar(const Sistema *s, int pinned, int traspuesta)
 {
-    const int n = s->n, M = s->M, S = s->maxe + 1;
+    const int n = s->n, M = s->M, S = s->maxe + 1, K = s->neq;
     b_coef = (size_t)M * sizeof(double);
     b_expo = (size_t)M * n * sizeof(int);
+    b_ini  = (size_t)(K + 1) * sizeof(int);
     b_pot  = (size_t)n * S * sizeof(double);
-    b_g    = (size_t)n * sizeof(double);
+    b_g    = (size_t)K * n * sizeof(double);
 
     size_t libre = 0, total = 0;
     CUDA_OK(cudaMemGetInfo(&libre, &total));
-    const size_t hace_falta = b_coef + b_expo + b_pot + b_g;
+    const size_t hace_falta = b_coef + b_expo + b_ini + b_pot + b_g;
     if (hace_falta > libre) {
         fprintf(stderr, "La funcion necesita %.1f MiB en la GPU y solo hay %.1f MiB libres.\n",
                 hace_falta / 1048576.0, libre / 1048576.0);
@@ -194,6 +212,7 @@ extern "C" double gpu_preparar(const Sistema *s, int pinned, int traspuesta)
     double t0 = omp_get_wtime();
     CUDA_OK(cudaMalloc((void **)&d_coef, b_coef));
     CUDA_OK(cudaMalloc((void **)&d_expo, b_expo));
+    CUDA_OK(cudaMalloc((void **)&d_ini,  b_ini));
     CUDA_OK(cudaMalloc((void **)&d_pot,  b_pot));
     CUDA_OK(cudaMalloc((void **)&d_g,    b_g));
 
@@ -201,22 +220,26 @@ extern "C" double gpu_preparar(const Sistema *s, int pinned, int traspuesta)
     if (pinned) {
         CUDA_OK(cudaMallocHost((void **)&p_coef, b_coef));
         CUDA_OK(cudaMallocHost((void **)&p_expo, b_expo));
+        CUDA_OK(cudaMallocHost((void **)&p_ini,  b_ini));
         CUDA_OK(cudaMallocHost((void **)&h_pot,  b_pot));
         CUDA_OK(cudaMallocHost((void **)&h_g,    b_g));
         memcpy(p_coef, s->coef, b_coef);        /* una vez, fuera de las medidas */
         memcpy(p_expo, s->expo, b_expo);
-        h_coef = p_coef; h_expo = p_expo;
+        memcpy(p_ini,  s->ini,  b_ini);
+        h_coef = p_coef; h_expo = p_expo; h_ini = p_ini;
     } else {
         h_coef = s->coef; h_expo = s->expo;     /* la memoria del Sistema (malloc) */
+        h_ini  = s->ini;
         h_pot = (double *)malloc(b_pot);
         h_g   = (double *)malloc(b_g);
         if (!h_pot || !h_g) { fprintf(stderr, "Sin memoria\n"); exit(1); }
     }
     double tr = omp_get_wtime() - t0;
 
-    printf("  Memoria en la GPU: %.2f MiB (funcion %.2f MiB, punto %.1f KiB, gradiente %.1f KiB). "
+    printf("  Memoria en la GPU: %.2f MiB (funcion %.2f MiB, punto %.1f KiB, %s %.1f KiB). "
            "Host: %s. Reserva: %.2f ms\n",
-           hace_falta / 1048576.0, (b_coef + b_expo) / 1048576.0, b_pot / 1024.0, b_g / 1024.0,
+           hace_falta / 1048576.0, (b_coef + b_expo + b_ini) / 1048576.0, b_pot / 1024.0,
+           K > 1 ? "Jacobiano" : "gradiente", b_g / 1024.0,
            pinned ? "pinned (cudaMallocHost)" : "normal (malloc)", tr * 1e3);
 
     /* expo traspuesta: expo_t[v*M + t] = expo[t*n + v]. La función no
@@ -238,20 +261,21 @@ extern "C" double gpu_preparar(const Sistema *s, int pinned, int traspuesta)
 /* Un cálculo completo. Si ev != NULL, marca los cinco instantes. */
 static void calcular(const Sistema *s, KernelGPU kernel, int bloque, cudaEvent_t *ev)
 {
-    const int n = s->n, M = s->M, S = s->maxe + 1;
+    const int n = s->n, M = s->M, S = s->maxe + 1, K = s->neq;
     const int tras = kernel == GPU_BLOQUE && h_expo_t != NULL;
     const int grid = gpu_grid(s, kernel, bloque);
     if (ev) CUDA_OK(cudaEventRecord(ev[0]));
     CUDA_OK(cudaMemcpy(d_coef, h_coef, b_coef, cudaMemcpyHostToDevice));
     CUDA_OK(cudaMemcpy(d_expo, tras ? h_expo_t : h_expo, b_expo, cudaMemcpyHostToDevice));
+    CUDA_OK(cudaMemcpy(d_ini,  h_ini, b_ini, cudaMemcpyHostToDevice));
     if (ev) CUDA_OK(cudaEventRecord(ev[1]));
     CUDA_OK(cudaMemcpy(d_pot, h_pot, b_pot, cudaMemcpyHostToDevice));
     if (ev) CUDA_OK(cudaEventRecord(ev[2]));
     if (kernel == GPU_BLOQUE)                   /* 3er dato: bytes de __shared__ por bloque */
         k_grad_bloque<<<grid, bloque, bloque * sizeof(double)>>>(
-            n, M, S, tras ? 1 : n, tras ? M : 1, d_coef, d_expo, d_pot, d_g);
+            n, S, tras ? 1 : n, tras ? M : 1, d_ini, d_coef, d_expo, d_pot, d_g);
     else
-        k_grad_hilo<<<grid, bloque>>>(n, M, S, d_coef, d_expo, d_pot, d_g);
+        k_grad_hilo<<<grid, bloque>>>(n, K, S, d_ini, d_coef, d_expo, d_pot, d_g);
     CUDA_OK(cudaGetLastError());                /* errores de lanzamiento */
     if (ev) CUDA_OK(cudaEventRecord(ev[3]));
     CUDA_OK(cudaMemcpy(h_g, d_g, b_g, cudaMemcpyDeviceToHost));
@@ -320,17 +344,18 @@ extern "C" const double *gpu_resultado(void) { return h_g; }
 
 extern "C" void gpu_liberar(void)
 {
-    CUDA_OK(cudaFree(d_coef)); CUDA_OK(cudaFree(d_expo));
+    CUDA_OK(cudaFree(d_coef)); CUDA_OK(cudaFree(d_expo)); CUDA_OK(cudaFree(d_ini));
     CUDA_OK(cudaFree(d_pot));  CUDA_OK(cudaFree(d_g));
     if (g_pinned) {
-        CUDA_OK(cudaFreeHost(p_coef)); CUDA_OK(cudaFreeHost(p_expo));
+        CUDA_OK(cudaFreeHost(p_coef)); CUDA_OK(cudaFreeHost(p_expo)); CUDA_OK(cudaFreeHost(p_ini));
         CUDA_OK(cudaFreeHost(h_pot));  CUDA_OK(cudaFreeHost(h_g));
         if (h_expo_t) CUDA_OK(cudaFreeHost(h_expo_t));
     } else {
         free(h_pot); free(h_g); free(h_expo_t);
     }
-    d_coef = d_pot = d_g = NULL; d_expo = NULL;
-    h_pot = h_g = NULL; p_coef = NULL; p_expo = NULL; h_expo_t = NULL;
+    d_coef = d_pot = d_g = NULL; d_expo = d_ini = NULL;
+    h_pot = h_g = NULL; p_coef = NULL; p_expo = p_ini = NULL; h_expo_t = NULL;
+    h_ini = NULL;
 
     /* Destruye el contexto CUDA. Así compute-sanitizer (--leak-check full)
        puede comprobar al final que no queda memoria de la GPU sin liberar. */
