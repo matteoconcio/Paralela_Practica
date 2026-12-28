@@ -56,7 +56,7 @@ static int     g_pinned;
 static size_t  b_coef, b_expo, b_pot, b_g;    /* tamaños en bytes */
 static int     g_max_bloque = 1024;
 
-#define CALENTAR_S 0.2                         /* calentamiento antes de medir (s) */
+#define CALENTAR_S 1.0                         /* calentamiento antes de medir (s) */
 
 /* ----------------------------- kernel ----------------------------
    Lecturas de memoria de un warp en el monomio t:
@@ -278,7 +278,8 @@ extern "C" void gpu_medir(const Sistema *s, KernelGPU kernel, int bloque,
 
     /* Calentamiento con este kernel y bloque: cálculos completos durante al
        menos CALENTAR_S segundos (mínimo uno), para que la GPU llegue
-       a su frecuencia de trabajo antes de medir.                     */
+       a su frecuencia de trabajo antes de medir. Con 0,2 s, en luna el
+       primer bloque medido salía hasta un 38 % más lento. */
     const double c0 = omp_get_wtime();
     do {
         potencias_calcular(s, h_pot);
