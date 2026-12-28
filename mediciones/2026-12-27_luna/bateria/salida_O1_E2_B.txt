@@ -1,0 +1,53 @@
+./pp_gpu jac -f sistema_ejemplo.txt -V cuda_hilo,cuda_bloque -tras -pin -b 1024 -R 1 -it 1
+==============================================================
+ JACOBIANO | n = 3 variables, 3 ecuacion(es), 12 monomios en total
+ Entorno: 12 procesadores logicos, 12 hilos maximos. Compilado con -O1
+==============================================================
+
+Funcion de partida:
+f1 = 3*x^2 + y*z + z + 3
+f2 = 2*x + y*z^3 + 2*x + 2
+f3 = 3*x*z + 8*y*z + z^2 - 3
+
+PASO 1. Derivadas parciales
+  df1/dx = 6*x
+  df1/dy = z
+  df1/dz = y + 1
+  df2/dx = 4
+  df2/dy = z^3
+  df2/dz = 3*y*z^2
+  df3/dx = 3*z
+  df3/dy = 8*z
+  df3/dz = 3*x + 8*y + 2*z
+
+PASO 2. Matriz Jacobiana (fila = ecuacion, columna = variable)
+  [ 6*x | z | y + 1 ]
+  [ 4 | z^3 | 3*y*z^2 ]
+  [ 3*z | 8*z | 3*x + 8*y + 2*z ]
+
+PASO 3. Evaluacion en el punto (1, 2, 3)
+  [          6          3          3 ]
+  [          4         27         54 ]
+  [          9         24         25 ]
+
+Resultado calculado en 0.002 ms y guardado en memoria.
+
+Tiempos: mediana de 1 repeticiones, 1 calculos por medida
+Tiempo secuencial: 0.000001 s
+Chunk de static/dynamic/guided: 0 (el de OpenMP por defecto)
+
+  version          P  ext x int       T (s)   Speedup    Efic.    Overhead   Deseq     Error
+  secuencial       1   1x1     0.000001     1.000    1.000    0.000000    1.00   0.0e+00 OK
+
+  GPU con CUDA (cuda_v3, Jacobiano): cuda_hilo, un hilo por derivada; cuda_bloque, un bloque por derivada
+  GPU: NVIDIA GeForce RTX 2080 Ti, compute capability 7.5, 68 SM, 11012 MiB, max. 1024 hilos por bloque
+  CUDA: driver 12.2, runtime 12.6. Contexto creado en 185.5 ms (no entra en las medidas)
+  Memoria en la GPU: 0.00 MiB (funcion 0.00 MiB, punto 0.1 KiB, Jacobiano 0.1 KiB). Host: pinned (cudaMallocHost). Reserva: 1.72 ms
+  Exponentes traspuestos en la CPU: 0.00 ms (una vez, no entra en las medidas)
+  Tiempos de una medida (1 calculos) en segundos
+  version       bloque  grid  potencias  CPU>GPU f  CPU>GPU p     kernel    GPU>CPU      total  Sp kern.  Sp total     Error
+  cuda_hilo       1024     1   0.000000   0.000024   0.000010   0.000010   0.000007   0.000062      0.09      0.01   0.0e+00 OK
+  cuda_bloque_t   1024     9   0.000000   0.000024   0.000009   0.000016   0.000007   0.000063      0.06      0.01   0.0e+00 OK
+
+Verificacion automatica: 2 resultado(s) comparado(s) con la secuencial, todos correctos (error maximo 0.0e+00, tolerancia 1e-9)
+Resultado en memoria: 1 punto(s) calculado(s) y 2 lectura(s) sin recalcular.

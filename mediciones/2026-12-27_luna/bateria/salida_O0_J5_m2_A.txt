@@ -1,0 +1,65 @@
+./pp_gpu jac -r 20 5 2 -ent -p 3,12 -R 1 -it 1 -b 32,256
+==============================================================
+ JACOBIANO | n = 20 variables, 5 ecuacion(es), 10 monomios en total
+ Punto entero (1 o -1): verificacion exacta (tolerancia 0)
+ Entorno: 12 procesadores logicos, 12 hilos maximos. Compilado con -O0
+==============================================================
+
+PASO 3. Evaluacion en el punto (1, -1, 1, 1, 1, 1, -1, -1, 1, 1, ...)
+  [          0          0         -2         -6          0         -4          7          6          0          0 ... ]
+  [        -18          2          0          0        -18          7          0          9          0         12 ... ]
+  [          0         13        -12        -10         -9        -15         21          4        -12        -21 ... ]
+  [        -14          0         -6          0          0         -2          0          2         -4          0 ... ]
+  [        -12         11          0          0         -6        -33          0         15         -6        -18 ... ]
+
+Resultado calculado en 0.026 ms y guardado en memoria.
+
+Tiempos: mediana de 1 repeticiones, 1 calculos por medida
+Tiempo secuencial: 0.000024 s
+Chunk de static/dynamic/guided: 0 (el de OpenMP por defecto)
+
+  version          P  ext x int       T (s)   Speedup    Efic.    Overhead   Deseq     Error
+  secuencial       1   1x1     0.000024     1.000    1.000    0.000000    1.00   0.0e+00 OK
+
+  omp_basico       3   3x1     0.000020     1.191    0.397    0.000036    1.17   0.0e+00 OK
+  omp_basico      12  12x1     0.000013     1.759    0.147    0.000138    2.69   0.0e+00 OK
+
+  omp_collapse     3   3x1     0.000030     0.783    0.261    0.000067    1.03   0.0e+00 OK
+  omp_collapse    12  12x1     0.000018     1.306    0.109    0.000194    1.13   0.0e+00 OK
+
+  omp_sections     3   3x1     0.000026     0.916    0.305    0.000054    2.01   0.0e+00 OK
+  omp_sections    12  12x1     0.000024     0.984    0.082    0.000266    7.33   0.0e+00 OK
+
+  omp_static       3   3x1     0.000026     0.921    0.307    0.000054    1.03   0.0e+00 OK
+  omp_static      12  12x1     0.000026     0.908    0.076    0.000290    1.16   0.0e+00 OK
+
+  omp_dynamic      3   3x1     0.000031     0.753    0.251    0.000071    1.26   0.0e+00 OK
+  omp_dynamic     12  12x1     0.000027     0.864    0.072    0.000306    1.15   0.0e+00 OK
+
+  omp_guided       3   3x1     0.000030     0.799    0.266    0.000065    1.03   0.0e+00 OK
+  omp_guided      12  12x1     0.000027     0.872    0.073    0.000302    1.18   0.0e+00 OK
+
+  Paralelismo anidado omp_anidado (externo: ecuaciones, interno: variables)
+  omp_anidado      3   3x1     0.000026     0.920    0.307    0.000054    1.19   0.0e+00 OK
+  omp_anidado      3   1x3     0.000386     0.061    0.020    0.001135    1.19   0.0e+00 OK
+
+  omp_anidado     12  12x1     0.000024     0.992    0.083    0.000263    2.60   0.0e+00 OK
+  omp_anidado     12   6x2     0.000122     0.194    0.016    0.001444    1.54   0.0e+00 OK
+  omp_anidado     12   4x3     0.000404     0.059    0.005    0.004825    1.76   0.0e+00 OK
+  omp_anidado     12   3x4     0.000431     0.055    0.005    0.005144    1.44   0.0e+00 OK
+  omp_anidado     12   2x6     0.001051     0.023    0.002    0.012586    1.51   0.0e+00 OK
+  omp_anidado     12   1x12    0.003117     0.008    0.001    0.037383    1.28   0.0e+00 OK
+
+  GPU con CUDA (cuda_v3, Jacobiano): cuda_hilo, un hilo por derivada; cuda_bloque, un bloque por derivada
+  GPU: NVIDIA GeForce RTX 2080 Ti, compute capability 7.5, 68 SM, 11012 MiB, max. 1024 hilos por bloque
+  CUDA: driver 12.2, runtime 12.6. Contexto creado en 187.8 ms (no entra en las medidas)
+  Memoria en la GPU: 0.00 MiB (funcion 0.00 MiB, punto 0.6 KiB, Jacobiano 0.8 KiB). Host: normal (malloc). Reserva: 0.16 ms
+  Tiempos de una medida (1 calculos) en segundos
+  version       bloque  grid  potencias  CPU>GPU f  CPU>GPU p     kernel    GPU>CPU      total  Sp kern.  Sp total     Error
+  cuda_hilo         32     4   0.000001   0.000016   0.000007   0.000021   0.000012   0.000066      1.14      0.36   0.0e+00 OK
+  cuda_hilo        256     1   0.000001   0.000015   0.000006   0.000021   0.000010   0.000059      1.13      0.40   0.0e+00 OK
+  cuda_bloque       32   100   0.000001   0.000014   0.000006   0.000019   0.000014   0.000059      1.27      0.40   0.0e+00 OK
+  cuda_bloque      256   100   0.000001   0.000017   0.000006   0.000022   0.000011   0.000064      1.06      0.37   0.0e+00 OK
+
+Verificacion automatica: 24 resultado(s) comparado(s) con la secuencial, todos correctos (error maximo 0.0e+00, tolerancia 0, exacta)
+Resultado en memoria: 1 punto(s) calculado(s) y 24 lectura(s) sin recalcular.

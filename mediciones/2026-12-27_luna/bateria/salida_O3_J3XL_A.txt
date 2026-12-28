@@ -1,0 +1,40 @@
+./pp_gpu jac -r 1000 3 1000 -ent -p 12 -R 1 -it 1 -V omp_basico,omp_collapse,omp_dynamic,cuda_hilo,cuda_bloque -b 32,256
+==============================================================
+ JACOBIANO | n = 1000 variables, 3 ecuacion(es), 3000 monomios en total
+ Punto entero (1 o -1): verificacion exacta (tolerancia 0)
+ Entorno: 12 procesadores logicos, 12 hilos maximos. Compilado con -O3
+==============================================================
+
+PASO 3. Evaluacion en el punto (1, -1, 1, 1, 1, 1, -1, -1, 1, 1, ...)
+  [       -304        255         86       -362       -289       -238       -107        456        144       -261 ... ]
+  [         82       -430         42       -151       -281        174        165        296        121        102 ... ]
+  [        258       -249         81        462         54        234       -359       -268        468         90 ... ]
+
+Resultado calculado en 2951.375 ms y guardado en memoria.
+
+Tiempos: mediana de 1 repeticiones, 1 calculos por medida
+Tiempo secuencial: 2.864084 s
+Chunk de static/dynamic/guided: 0 (el de OpenMP por defecto)
+
+  version          P  ext x int       T (s)   Speedup    Efic.    Overhead   Deseq     Error
+  secuencial       1   1x1     2.864084     1.000    1.000    0.000000    1.00   0.0e+00 OK
+
+  omp_basico      12  12x1     0.963352     2.973    0.248    8.696139    4.00   0.0e+00 OK
+
+  omp_collapse    12  12x1     0.245991    11.643    0.970    0.087809    1.01   0.0e+00 OK
+
+  omp_dynamic     12  12x1     0.238395    12.014    1.001   -0.003338    1.00   0.0e+00 OK
+
+  GPU con CUDA (cuda_v3, Jacobiano): cuda_hilo, un hilo por derivada; cuda_bloque, un bloque por derivada
+  GPU: NVIDIA GeForce RTX 2080 Ti, compute capability 7.5, 68 SM, 11012 MiB, max. 1024 hilos por bloque
+  CUDA: driver 12.2, runtime 12.6. Contexto creado en 190.6 ms (no entra en las medidas)
+  Memoria en la GPU: 11.52 MiB (funcion 11.47 MiB, punto 31.2 KiB, Jacobiano 23.4 KiB). Host: normal (malloc). Reserva: 0.26 ms
+  Tiempos de una medida (1 calculos) en segundos
+  version       bloque  grid  potencias  CPU>GPU f  CPU>GPU p     kernel    GPU>CPU      total  Sp kern.  Sp total     Error
+  cuda_hilo         32    94   0.000004   0.001620   0.000018   0.048129   0.000017   0.049798     59.51     57.51   0.0e+00 OK
+  cuda_hilo        256    12   0.000004   0.001622   0.000016   0.085672   0.000023   0.087344     33.43     32.79   0.0e+00 OK
+  cuda_bloque       32  3000   0.000004   0.001578   0.000018   0.019059   0.000019   0.020687    150.27    138.45   0.0e+00 OK
+  cuda_bloque      256  3000   0.000004   0.001563   0.000016   0.018169   0.000022   0.019782    157.63    144.78   0.0e+00 OK
+
+Verificacion automatica: 7 resultado(s) comparado(s) con la secuencial, todos correctos (error maximo 0.0e+00, tolerancia 0, exacta)
+Resultado en memoria: 1 punto(s) calculado(s) y 7 lectura(s) sin recalcular.

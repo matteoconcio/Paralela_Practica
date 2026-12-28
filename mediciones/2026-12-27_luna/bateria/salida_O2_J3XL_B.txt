@@ -1,0 +1,33 @@
+./pp_gpu jac -r 1000 3 1000 -ent -V cuda_hilo,cuda_bloque -tras -pin -b 1024 -R 1 -it 1
+==============================================================
+ JACOBIANO | n = 1000 variables, 3 ecuacion(es), 3000 monomios en total
+ Punto entero (1 o -1): verificacion exacta (tolerancia 0)
+ Entorno: 12 procesadores logicos, 12 hilos maximos. Compilado con -O2
+==============================================================
+
+PASO 3. Evaluacion en el punto (1, -1, 1, 1, 1, 1, -1, -1, 1, 1, ...)
+  [       -304        255         86       -362       -289       -238       -107        456        144       -261 ... ]
+  [         82       -430         42       -151       -281        174        165        296        121        102 ... ]
+  [        258       -249         81        462         54        234       -359       -268        468         90 ... ]
+
+Resultado calculado en 2952.189 ms y guardado en memoria.
+
+Tiempos: mediana de 1 repeticiones, 1 calculos por medida
+Tiempo secuencial: 2.875153 s
+Chunk de static/dynamic/guided: 0 (el de OpenMP por defecto)
+
+  version          P  ext x int       T (s)   Speedup    Efic.    Overhead   Deseq     Error
+  secuencial       1   1x1     2.875153     1.000    1.000    0.000000    1.00   0.0e+00 OK
+
+  GPU con CUDA (cuda_v3, Jacobiano): cuda_hilo, un hilo por derivada; cuda_bloque, un bloque por derivada
+  GPU: NVIDIA GeForce RTX 2080 Ti, compute capability 7.5, 68 SM, 11012 MiB, max. 1024 hilos por bloque
+  CUDA: driver 12.2, runtime 12.6. Contexto creado en 197.0 ms (no entra en las medidas)
+  Memoria en la GPU: 11.52 MiB (funcion 11.47 MiB, punto 31.2 KiB, Jacobiano 23.4 KiB). Host: pinned (cudaMallocHost). Reserva: 11.88 ms
+  Exponentes traspuestos en la CPU: 13.92 ms (una vez, no entra en las medidas)
+  Tiempos de una medida (1 calculos) en segundos
+  version       bloque  grid  potencias  CPU>GPU f  CPU>GPU p     kernel    GPU>CPU      total  Sp kern.  Sp total     Error
+  cuda_hilo       1024     3   0.000006   0.001082   0.000015   0.331052   0.000014   0.332178      8.68      8.66   0.0e+00 OK
+  cuda_bloque_t   1024  3000   0.000010   0.001098   0.000017   0.015190   0.000013   0.016344    189.28    175.91   0.0e+00 OK
+
+Verificacion automatica: 2 resultado(s) comparado(s) con la secuencial, todos correctos (error maximo 0.0e+00, tolerancia 0, exacta)
+Resultado en memoria: 1 punto(s) calculado(s) y 2 lectura(s) sin recalcular.

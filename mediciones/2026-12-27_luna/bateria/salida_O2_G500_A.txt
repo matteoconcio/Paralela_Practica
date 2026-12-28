@@ -1,0 +1,52 @@
+./pp_gpu grad -r 500 4000 -ent -p 12 -R 1 -it 1 -b 32,256
+==============================================================
+ GRADIENTE | n = 500 variables, 1 ecuacion(es), 4000 monomios en total
+ Punto entero (1 o -1): verificacion exacta (tolerancia 0)
+ Entorno: 12 procesadores logicos, 12 hilos maximos. Compilado con -O2
+==============================================================
+
+PASO 3. Evaluacion en el punto (1, -1, 1, 1, 1, 1, -1, -1, 1, 1, ...)
+  grad f = (341, 205, -115, 280, -532, 198, 546, -317, 170, 116, ...)
+
+Resultado calculado en 974.191 ms y guardado en memoria.
+
+Tiempos: mediana de 1 repeticiones, 1 calculos por medida
+Tiempo secuencial: 0.963864 s
+Chunk de static/dynamic/guided: 0 (el de OpenMP por defecto)
+
+  version          P  ext x int       T (s)   Speedup    Efic.    Overhead   Deseq     Error
+  secuencial       1   1x1     0.963864     1.000    1.000    0.000000    1.00   0.0e+00 OK
+
+  omp_basico      12  12x1     0.081171    11.874    0.990    0.010189    1.01   0.0e+00 OK
+
+  omp_collapse    12  12x1     0.080973    11.903    0.992    0.007818    1.01   0.0e+00 OK
+
+  omp_sections    12  12x1     0.485199     1.987    0.166    4.858520    6.02   0.0e+00 OK
+
+  omp_static      12  12x1     0.081176    11.874    0.989    0.010246    1.01   0.0e+00 OK
+
+  omp_dynamic     12  12x1     0.080873    11.918    0.993    0.006614    1.01   0.0e+00 OK
+
+  omp_guided      12  12x1     0.080860    11.920    0.993    0.006452    1.01   0.0e+00 OK
+
+  Paralelismo anidado omp_anidado (externo: variables, interno: monomios)
+  omp_anidado     12  12x1     0.079119    12.182    1.015   -0.014431    1.01   0.0e+00 OK
+  omp_anidado     12   6x2     0.124260     7.757    0.646    0.527258    1.14   0.0e+00 OK
+  omp_anidado     12   4x3     0.127243     7.575    0.631    0.563057    1.01   0.0e+00 OK
+  omp_anidado     12   3x4     0.098425     9.793    0.816    0.217238    1.20   0.0e+00 OK
+  omp_anidado     12   2x6     0.098137     9.822    0.818    0.213782    1.20   0.0e+00 OK
+  omp_anidado     12   1x12    0.110054     8.758    0.730    0.356788    1.11   0.0e+00 OK
+
+  GPU con CUDA (cuda_v3, gradiente): cuda_hilo, un hilo por derivada; cuda_bloque, un bloque por derivada
+  GPU: NVIDIA GeForce RTX 2080 Ti, compute capability 7.5, 68 SM, 11012 MiB, max. 1024 hilos por bloque
+  CUDA: driver 12.2, runtime 12.6. Contexto creado en 193.2 ms (no entra en las medidas)
+  Memoria en la GPU: 7.68 MiB (funcion 7.66 MiB, punto 15.6 KiB, gradiente 3.9 KiB). Host: normal (malloc). Reserva: 0.26 ms
+  Tiempos de una medida (1 calculos) en segundos
+  version       bloque  grid  potencias  CPU>GPU f  CPU>GPU p     kernel    GPU>CPU      total  Sp kern.  Sp total     Error
+  cuda_hilo         32    16   0.000002   0.001039   0.000011   0.094369   0.000011   0.095444     10.21     10.10   0.0e+00 OK
+  cuda_hilo        256     2   0.000002   0.001026   0.000011   0.168049   0.000011   0.169104      5.74      5.70   0.0e+00 OK
+  cuda_bloque       32   500   0.000002   0.001024   0.000016   0.008209   0.000017   0.009274    117.42    103.93   0.0e+00 OK
+  cuda_bloque      256   500   0.000002   0.001023   0.000011   0.006497   0.000016   0.007555    148.36    127.57   0.0e+00 OK
+
+Verificacion automatica: 16 resultado(s) comparado(s) con la secuencial, todos correctos (error maximo 0.0e+00, tolerancia 0, exacta)
+Resultado en memoria: 1 punto(s) calculado(s) y 16 lectura(s) sin recalcular.

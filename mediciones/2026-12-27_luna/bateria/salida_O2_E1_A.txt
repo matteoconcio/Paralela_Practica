@@ -1,0 +1,71 @@
+./pp_gpu grad -f ejemplo.txt -p 3,12 -R 1 -it 1 -b 32,256
+==============================================================
+ GRADIENTE | n = 3 variables, 1 ecuacion(es), 4 monomios en total
+ Entorno: 12 procesadores logicos, 12 hilos maximos. Compilado con -O2
+==============================================================
+
+Funcion de partida:
+f = 3*x*y + 4*y*z + 2*x + 5
+
+PASO 1. Derivadas parciales
+  df/dx = 3*y + 2
+  df/dy = 3*x + 4*z
+  df/dz = 4*y
+
+PASO 2. Gradiente
+  grad f = (3*y + 2, 3*x + 4*z, 4*y)
+
+PASO 3. Evaluacion en el punto (1, 2, 3)
+  grad f = (8, 15, 8)
+
+Resultado calculado en 0.001 ms y guardado en memoria.
+
+Tiempos: mediana de 1 repeticiones, 1 calculos por medida
+Tiempo secuencial: 0.000000 s
+Chunk de static/dynamic/guided: 0 (el de OpenMP por defecto)
+
+  version          P  ext x int       T (s)   Speedup    Efic.    Overhead   Deseq     Error
+  secuencial       1   1x1     0.000000     1.000    1.000    0.000000    1.00   0.0e+00 OK
+
+  omp_basico       3   3x1     0.000006     0.070    0.023    0.000018    1.25   0.0e+00 OK
+  omp_basico      12  12x1     0.000008     0.052    0.004    0.000098    5.85   0.0e+00 OK
+
+  omp_collapse     3   3x1     0.000006     0.072    0.024    0.000017    1.16   0.0e+00 OK
+  omp_collapse    12  12x1     0.000016     0.026    0.002    0.000194    1.93   0.0e+00 OK
+
+  omp_sections     3   3x1     0.000009     0.049    0.016    0.000026    1.53   0.0e+00 OK
+  omp_sections    12  12x1     0.000009     0.047    0.004    0.000108    6.45   0.0e+00 OK
+
+  omp_static       3   3x1     0.000004     0.096    0.032    0.000013    1.19   0.0e+00 OK
+  omp_static      12  12x1     0.000012     0.037    0.003    0.000138    4.72   0.0e+00 OK
+
+  omp_dynamic      3   3x1     0.000012     0.035    0.012    0.000036    1.69   0.0e+00 OK
+  omp_dynamic     12  12x1     0.000012     0.035    0.003    0.000145    6.71   0.0e+00 OK
+
+  omp_guided       3   3x1     0.000019     0.022    0.007    0.000057    1.95   0.0e+00 OK
+  omp_guided      12  12x1     0.000014     0.030    0.003    0.000168    6.03   0.0e+00 OK
+
+  Paralelismo anidado omp_anidado (externo: variables, interno: monomios)
+  omp_anidado      3   3x1     0.000011     0.040    0.013    0.000031    1.17   0.0e+00 OK
+  omp_anidado      3   1x3     0.000104     0.004    0.001    0.000312    1.14   0.0e+00 OK
+
+  omp_anidado     12  12x1     0.000011     0.037    0.003    0.000137    4.78   0.0e+00 OK
+  omp_anidado     12   6x2     0.000156     0.003    0.000    0.001868    2.59   0.0e+00 OK
+  omp_anidado     12   4x3     0.000191     0.002    0.000    0.002295    1.87   0.0e+00 OK
+  omp_anidado     12   3x4     0.000212     0.002    0.000    0.002549    1.72   0.0e+00 OK
+  omp_anidado     12   2x6     0.000385     0.001    0.000    0.004618    1.63   0.0e+00 OK
+  omp_anidado     12   1x12    0.000570     0.001    0.000    0.006838    2.68   0.0e+00 OK
+
+  GPU con CUDA (cuda_v3, gradiente): cuda_hilo, un hilo por derivada; cuda_bloque, un bloque por derivada
+  GPU: NVIDIA GeForce RTX 2080 Ti, compute capability 7.5, 68 SM, 11012 MiB, max. 1024 hilos por bloque
+  CUDA: driver 12.2, runtime 12.6. Contexto creado en 201.5 ms (no entra en las medidas)
+  Memoria en la GPU: 0.00 MiB (funcion 0.00 MiB, punto 0.0 KiB, gradiente 0.0 KiB). Host: normal (malloc). Reserva: 0.14 ms
+  Tiempos de una medida (1 calculos) en segundos
+  version       bloque  grid  potencias  CPU>GPU f  CPU>GPU p     kernel    GPU>CPU      total  Sp kern.  Sp total     Error
+  cuda_hilo         32     1   0.000000   0.000017   0.000007   0.000008   0.000009   0.000050      0.05      0.01   0.0e+00 OK
+  cuda_hilo        256     1   0.000000   0.000016   0.000006   0.000008   0.000008   0.000044      0.06      0.01   0.0e+00 OK
+  cuda_bloque       32     3   0.000000   0.000020   0.000006   0.000008   0.000009   0.000050      0.05      0.01   0.0e+00 OK
+  cuda_bloque      256     3   0.000000   0.000017   0.000007   0.000009   0.000008   0.000047      0.05      0.01   0.0e+00 OK
+
+Verificacion automatica: 24 resultado(s) comparado(s) con la secuencial, todos correctos (error maximo 0.0e+00, tolerancia 1e-9)
+Resultado en memoria: 1 punto(s) calculado(s) y 24 lectura(s) sin recalcular.

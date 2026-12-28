@@ -1,0 +1,19 @@
+### Fecha
+Sun Dec 27 22:22:00 UTC 2026
+### Maquina
+luna
+5.15.0-187-generic
+### Nucleos
+12
+### Carga
+ 22:22:00 up 136 days, 16:27,  1 user,  load average: 0.00, 0.00, 0.00
+### gcc
+gcc (Ubuntu 11.4.0-1ubuntu1~22.04.5) 11.4.0
+### nvcc
+Cuda compilation tools, release 12.6, V12.6.85
+Build cuda_12.6.r12.6/compiler.35059454_0
+### GPU
+name, driver_version, memory.total [MiB], pstate
+NVIDIA GeForce RTX 2080 Ti, 535.288.01, 11264 MiB, P8
+### Niveles
+-O0 -O1 -O2 -O3
