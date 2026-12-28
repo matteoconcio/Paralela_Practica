@@ -46,6 +46,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include "sistema.h"
+
+/* Nivel de optimización con el que se compiló (Makefile: make OPT=-O3) */
+#ifndef OPT_NIVEL
+#define OPT_NIVEL "?"
+#endif
 #ifdef USE_CUDA
 #include "gpu.h"
 #endif
@@ -514,8 +519,8 @@ int main(int argc, char **argv)
            c.jac ? "JACOBIANO" : "GRADIENTE", s->n, s->neq, s->M);
     if (s->P > 1) printf(" Puntos de evaluacion: %d\n", s->P);
     if (c.ent) printf(" Punto entero (1 o -1): verificacion exacta (tolerancia 0)\n");
-    printf(" Entorno: %d procesadores logicos, %d hilos maximos\n",
-       omp_get_num_procs(), omp_get_max_threads());
+    printf(" Entorno: %d procesadores logicos, %d hilos maximos. Compilado con %s\n",
+       omp_get_num_procs(), omp_get_max_threads(), OPT_NIVEL);
     printf("==============================================================\n");
 
     /* ---------- PASOS 1 y 2 (simbólico, solo si es pequeño) ---------- */

@@ -2,6 +2,7 @@
 pp
 pp_gpu
 pp_asan
+.opt
 *.o
 prototipos/gradiente
 

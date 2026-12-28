@@ -10,8 +10,16 @@ cuda_v1, el gradiente también en la GPU con CUDA (apartado 2.1.2, `./pp_gpu`).
 ```bash
 make            # genera el ejecutable ./pp  (gcc -O2 -fopenmp)
 make prueba     # comprueba los dos ejemplos del enunciado
+make OPT=-O3    # otro nivel de optimización: -O0, -O1, -O2 (por defecto) o -O3
+make prueba_niveles   # make prueba con los cuatro niveles, uno detrás de otro
+make prueba_niveles_gpu   # lo mismo con make prueba_gpu (./pp_gpu)
 make clean
 ```
+
+`OPT` se aplica a gcc y, en `./pp_gpu`, también a nvcc: `-O` para el código de
+la CPU y `-Xptxas -O` para el de la GPU. El programa muestra al empezar con qué
+nivel se compiló («Compilado con -O3»). Si se cambia `OPT`, `make` recompila
+todo solo, sin `make clean`, porque el nivel se guarda en el fichero `.opt`.
 
 ## Ejecutar
 
@@ -251,3 +259,4 @@ anidado ecuaciones × variables con 12 hilos (3 ejecuciones sin afinidad y 3 con
 | verificación | Opción `-ent` (punto entero, verificación exacta con tolerancia 0), resumen automático de la verificación al final y código de salida 1 si alguna versión falla |
 | revisión de memoria | `make revision` (AddressSanitizer y UndefinedBehaviorSanitizer con `-O3`) y `make revision_gpu` (`compute-sanitizer`). `gpu_liberar()` destruye el contexto CUDA al final (`cudaDeviceReset`) para que se puedan comprobar las fugas de la GPU |
 | cuda_v3 | Jacobiano en la GPU (apartado 2.1.3): los dos kernels calculan las K·n derivadas de un sistema de K ecuaciones (el gradiente es el caso K = 1); `./pp_gpu jac` ya mide la GPU. `make prueba_gpu` y `make revision_gpu` añaden casos del Jacobiano |
+| niveles de optimización | Variable `OPT` en el Makefile (`make OPT=-O0` … `-O3`) para gcc y nvcc, nivel mostrado al empezar, `make prueba_niveles` y `make prueba_niveles_gpu` |
