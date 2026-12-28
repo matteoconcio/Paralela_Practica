@@ -1,13 +1,22 @@
+# Nivel de optimización de gcc y nvcc: make OPT=-O3 (o -O0, -O1, -O2).
+# El programa muestra al empezar con qué nivel se compiló. Si OPT cambia,
+# .opt cambia y todo se recompila solo (no hace falta make clean).
+OPT    ?= -O2
 CC     = gcc
-CFLAGS = -O2 -fopenmp -Wall -Wextra -std=gnu11
+CFLAGS = $(OPT) -fopenmp -Wall -Wextra -std=gnu11 -DOPT_NIVEL=\"$(OPT)\"
 LDLIBS = -lm
 OBJ    = main.o sistema.o gradiente.o jacobiano.o
 
 pp: $(OBJ)
 	$(CC) $(CFLAGS) -o $@ $(OBJ) $(LDLIBS)
 
-%.o: %.c sistema.h
+%.o: %.c sistema.h .opt
 	$(CC) $(CFLAGS) -c $<
+
+# Guarda el OPT de la última compilación; solo se reescribe si cambia.
+.opt: FORCE
+	@echo '$(OPT)' | cmp -s - $@ || echo '$(OPT)' > $@
+FORCE:
 
 # Validación con los ejemplos del enunciado
 prueba: pp
@@ -20,9 +29,10 @@ prueba: pp
 # ./pp_gpu es ./pp más el gradiente en la GPU. ./pp no cambia y no necesita CUDA.
 # CUDA_ARCH: sm_75 = compute capability 7.5 (RTX 2080 Ti de luna).
 # -Xptxas -v muestra registros y memoria por hilo de cada kernel.
+# OPT se aplica al código de la CPU (-O) y al de la GPU (-Xptxas -O).
 NVCC      = nvcc
 CUDA_ARCH = sm_75
-NVFLAGS   = -O2 -arch=$(CUDA_ARCH) -Xptxas -v
+NVFLAGS   = $(OPT) -arch=$(CUDA_ARCH) -Xptxas -v -Xptxas $(OPT)
 GPU_OBJ   = main_gpu.o sistema.o gradiente.o jacobiano.o gradiente_cuda.o
 
 gpu: pp_gpu
@@ -30,10 +40,10 @@ gpu: pp_gpu
 pp_gpu: $(GPU_OBJ)
 	$(NVCC) -arch=$(CUDA_ARCH) -Xcompiler -fopenmp -o $@ $(GPU_OBJ) $(LDLIBS)
 
-main_gpu.o: main.c sistema.h gpu.h
+main_gpu.o: main.c sistema.h gpu.h .opt
 	$(CC) $(CFLAGS) -DUSE_CUDA -c main.c -o $@
 
-gradiente_cuda.o: gradiente_cuda.cu sistema.h gpu.h
+gradiente_cuda.o: gradiente_cuda.cu sistema.h gpu.h .opt
 	$(NVCC) $(NVFLAGS) -c gradiente_cuda.cu -o $@
 
 # Validación en la GPU con los ejemplos del enunciado y funciones aleatorias:
@@ -56,7 +66,8 @@ prueba_gpu: pp_gpu
 # liberarla, variables sin inicializar en punteros y comportamiento indefinido.
 # Se para en el primer error (código de salida distinto de 0).
 ASANFLAGS = -O3 -g -fno-omit-frame-pointer -fopenmp -Wall -Wextra -std=gnu11 \
-            -fsanitize=address,undefined -fno-sanitize-recover=all
+            -fsanitize=address,undefined -fno-sanitize-recover=all \
+            -DOPT_NIVEL='"-O3 con sanitizers"'
 ASAN_ENV  = ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 \
             UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1
 
@@ -90,7 +101,15 @@ revision_gpu: pp_gpu
 	$(SANITIZER) --tool memcheck --leak-check full ./pp_gpu jac -r 30 3 100 -tras -pin $(GPU_REV)
 	$(SANITIZER) --tool racecheck ./pp_gpu jac -r 30 3 100 $(GPU_REV)
 
-clean:
-	rm -f pp pp_gpu pp_asan *.o
+# make prueba con los cuatro niveles de optimización, uno detrás de otro
+prueba_niveles:
+	for o in -O0 -O1 -O2 -O3; do $(MAKE) --no-print-directory prueba OPT=$$o || exit 1; done
 
-.PHONY: prueba gpu prueba_gpu revision revision_gpu clean
+# lo mismo con make prueba_gpu (./pp_gpu)
+prueba_niveles_gpu:
+	for o in -O0 -O1 -O2 -O3; do $(MAKE) --no-print-directory prueba_gpu OPT=$$o || exit 1; done
+
+clean:
+	rm -f pp pp_gpu pp_asan *.o .opt
+
+.PHONY: prueba gpu prueba_gpu revision revision_gpu prueba_niveles prueba_niveles_gpu clean FORCE
