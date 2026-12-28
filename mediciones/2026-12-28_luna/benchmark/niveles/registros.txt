@@ -1,0 +1,8 @@
+-O0 ptxas info    : Used 49 registers, used 1 barriers, 408 bytes cmem[0]
+-O0 ptxas info    : Used 44 registers, used 0 barriers, 408 bytes cmem[0]
+-O1 ptxas info    : Used 42 registers, used 1 barriers, 408 bytes cmem[0]
+-O1 ptxas info    : Used 38 registers, used 0 barriers, 408 bytes cmem[0]
+-O2 ptxas info    : Used 42 registers, used 1 barriers, 408 bytes cmem[0]
+-O2 ptxas info    : Used 39 registers, used 0 barriers, 408 bytes cmem[0]
+-O3 ptxas info    : Used 42 registers, used 1 barriers, 408 bytes cmem[0]
+-O3 ptxas info    : Used 39 registers, used 0 barriers, 408 bytes cmem[0]

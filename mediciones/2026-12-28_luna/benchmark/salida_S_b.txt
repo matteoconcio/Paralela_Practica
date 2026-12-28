@@ -1,0 +1,41 @@
+./pp_gpu grad -r 50 200 -R 5 -csv resultados/benchmark_20261228_0930/cpu.csv -csvgpu resultados/benchmark_20261228_0930/gpu.csv -V cuda_hilo,cuda_bloque -pin -b 32,64,128,256,512,1024
+==============================================================
+ GRADIENTE | n = 50 variables, 1 ecuacion(es), 200 monomios en total
+ Entorno: 12 procesadores logicos, 12 hilos maximos. Compilado con -O2
+==============================================================
+
+PASO 3. Evaluacion en el punto (0.866433, 1.14093, 0.630008, 1.00834, 1.10499, 0.641483, 0.548309, 1.18705, 0.725036, 1.11635, ...)
+  grad f = (53.5726, -440.887, 1332.8, 81.1122, 898.247, 239.638, 575.579, -184.561, 188.294, 431.684, ...)
+
+Resultado calculado en 0.598 ms y guardado en memoria.
+
+Tiempos: mediana de 5 repeticiones, 503 calculos por medida
+Tiempo secuencial: 0.293993 s
+Chunk de static/dynamic/guided: 0 (el de OpenMP por defecto)
+
+  version          P  ext x int       T (s)   Speedup    Efic.    Overhead   Deseq     Error
+  secuencial       1   1x1     0.293993     1.000    1.000    0.000000    1.00   0.0e+00 OK
+
+  GPU con CUDA (cuda_v3, gradiente): cuda_hilo, un hilo por derivada; cuda_bloque, un bloque por derivada
+  GPU: NVIDIA GeForce RTX 2080 Ti, compute capability 7.5, 68 SM, 11012 MiB, max. 1024 hilos por bloque
+  CUDA: driver 12.2, runtime 12.6. Contexto creado en 190.6 ms (no entra en las medidas)
+  Memoria en la GPU: 0.04 MiB (funcion 0.04 MiB, punto 1.6 KiB, gradiente 0.4 KiB). Host: pinned (cudaMallocHost). Reserva: 1.71 ms
+  Tiempos de una medida (503 calculos) en segundos
+  version       bloque  grid  potencias  CPU>GPU f  CPU>GPU p     kernel    GPU>CPU      total  Sp kern.  Sp total     Error
+  cuda_hilo         32     2   0.000179   0.011794   0.004099   0.239934   0.005962   0.264405      1.23      1.11   0.0e+00 OK
+  cuda_hilo         64     1   0.000179   0.011820   0.004134   0.209343   0.003572   0.231473      1.40      1.27   0.0e+00 OK
+  cuda_hilo        128     1   0.000179   0.011780   0.004133   0.209424   0.003589   0.231532      1.40      1.27   0.0e+00 OK
+  cuda_hilo        256     1   0.000179   0.011810   0.004147   0.209346   0.003608   0.231519      1.40      1.27   0.0e+00 OK
+  cuda_hilo        512     1   0.000179   0.011813   0.004141   0.209370   0.003570   0.231521      1.40      1.27   0.0e+00 OK
+  cuda_hilo       1024     1   0.000176   0.011786   0.004158   0.209368   0.003590   0.231510      1.40      1.27   0.0e+00 OK
+  cuda_bloque       32    50   0.000173   0.011804   0.004078   0.017425   0.005890   0.041794     16.87      7.03   5.0e-16 OK
+  cuda_bloque       64    50   0.000178   0.011770   0.004124   0.011783   0.003374   0.033658     24.95      8.73   5.0e-16 OK
+  cuda_bloque      128    50   0.000174   0.011733   0.004119   0.008428   0.006580   0.033466     34.88      8.78   6.2e-16 OK
+  cuda_bloque      256    50   0.000174   0.011658   0.004184   0.007421   0.003522   0.029415     39.62      9.99   5.0e-16 OK
+  cuda_bloque      512    50   0.000174   0.011739   0.004121   0.008010   0.004967   0.031463     36.70      9.34   5.0e-16 OK
+  cuda_bloque     1024    50   0.000178   0.011756   0.004200   0.009258   0.005790   0.033642     31.76      8.74   5.0e-16 OK
+
+Desglose de la GPU anadido a resultados/benchmark_20261228_0930/gpu.csv
+Resultados anadidos a resultados/benchmark_20261228_0930/cpu.csv
+Verificacion automatica: 12 resultado(s) comparado(s) con la secuencial, todos correctos (error maximo 6.2e-16, tolerancia 1e-9)
+Resultado en memoria: 1 punto(s) calculado(s) y 12 lectura(s) sin recalcular.
