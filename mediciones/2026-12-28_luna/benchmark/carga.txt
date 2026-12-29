@@ -1,0 +1,12 @@
+caso S inicio:  09:30:59 up 137 days,  3:36,  1 user,  load average: 0.00, 0.02, 0.01
+caso S fin:     09:32:04 up 137 days,  3:37,  1 user,  load average: 0.81, 0.26, 0.09
+caso M inicio:  09:32:04 up 137 days,  3:37,  1 user,  load average: 0.81, 0.26, 0.09
+caso M fin:     09:33:01 up 137 days,  3:38,  1 user,  load average: 0.93, 0.40, 0.15
+caso L inicio:  09:33:01 up 137 days,  3:38,  1 user,  load average: 0.93, 0.40, 0.15
+caso L fin:     09:34:56 up 137 days,  3:40,  1 user,  load average: 1.34, 0.82, 0.34
+caso XL inicio:  09:34:56 up 137 days,  3:40,  1 user,  load average: 1.34, 0.82, 0.34
+caso XL fin:     09:39:38 up 137 days,  3:45,  1 user,  load average: 1.20, 1.37, 0.74
+caso J3 inicio:  09:39:38 up 137 days,  3:45,  1 user,  load average: 1.20, 1.37, 0.74
+caso J3 fin:     09:40:32 up 137 days,  3:46,  1 user,  load average: 1.12, 1.32, 0.76
+caso J3XL inicio:  09:40:32 up 137 days,  3:46,  1 user,  load average: 1.12, 1.32, 0.76
+caso J3XL fin:     09:44:53 up 137 days,  3:50,  1 user,  load average: 1.36, 1.64, 1.06

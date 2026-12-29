@@ -1,0 +1,55 @@
+./pp_gpu grad -r 1000 4000 -R 5 -csv resultados/benchmark_20261228_0930/cpu.csv -csvgpu resultados/benchmark_20261228_0930/gpu.csv -p 1,2,4,6,8,12 -V omp_dynamic,omp_collapse,cuda_hilo,cuda_bloque -b 32,64,128,256,512,1024
+==============================================================
+ GRADIENTE | n = 1000 variables, 1 ecuacion(es), 4000 monomios en total
+ Entorno: 12 procesadores logicos, 12 hilos maximos. Compilado con -O2
+==============================================================
+
+PASO 3. Evaluacion en el punto (1.47482, 1.43304, 0.688893, 0.70207, 1.48925, 0.942811, 0.704248, 1.17319, 0.906747, 0.510827, ...)
+  grad f = (3.60443e-05, -1.40114e-06, 2.66608e-05, 0.0049327, 0.00352316, 0.00368383, 0.00247862, 2.82493e-05, -4.94406e-05, 9.27666e-06, ...)
+
+Resultado calculado en 4074.702 ms y guardado en memoria.
+
+Tiempos: mediana de 5 repeticiones, 1 calculos por medida
+Tiempo secuencial: 3.976774 s
+Chunk de static/dynamic/guided: 0 (el de OpenMP por defecto)
+
+  version          P  ext x int       T (s)   Speedup    Efic.    Overhead   Deseq     Error
+  secuencial       1   1x1     3.976774     1.000    1.000    0.000000    1.00   0.0e+00 OK
+
+  omp_collapse     1   1x1     3.938494     1.010    1.010   -0.038280    1.00   0.0e+00 OK
+  omp_collapse     2   2x1     2.048856     1.941    0.970    0.120939    1.00   0.0e+00 OK
+  omp_collapse     4   4x1     1.028026     3.868    0.967    0.135329    1.01   0.0e+00 OK
+  omp_collapse     6   6x1     0.688882     5.773    0.962    0.156518    1.01   4.3e-17 OK
+  omp_collapse     8   8x1     0.512421     7.761    0.970    0.122596    1.01   0.0e+00 OK
+  omp_collapse    12  12x1     0.339381    11.718    0.976    0.095797    1.01   8.5e-17 OK
+
+  omp_dynamic      1   1x1     4.111841     0.967    0.967    0.135067    1.00   0.0e+00 OK
+  omp_dynamic      2   2x1     2.042038     1.947    0.974    0.107302    1.00   0.0e+00 OK
+  omp_dynamic      4   4x1     1.020659     3.896    0.974    0.105861    1.00   0.0e+00 OK
+  omp_dynamic      6   6x1     0.683134     5.821    0.970    0.122031    1.00   0.0e+00 OK
+  omp_dynamic      8   8x1     0.511267     7.778    0.972    0.113362    1.00   0.0e+00 OK
+  omp_dynamic     12  12x1     0.337484    11.784    0.982    0.073039    1.00   0.0e+00 OK
+
+  GPU con CUDA (cuda_v3, gradiente): cuda_hilo, un hilo por derivada; cuda_bloque, un bloque por derivada
+  GPU: NVIDIA GeForce RTX 2080 Ti, compute capability 7.5, 68 SM, 11012 MiB, max. 1024 hilos por bloque
+  CUDA: driver 12.2, runtime 12.6. Contexto creado en 191.5 ms (no entra en las medidas)
+  Memoria en la GPU: 15.33 MiB (funcion 15.29 MiB, punto 31.2 KiB, gradiente 7.8 KiB). Host: normal (malloc). Reserva: 0.27 ms
+  Tiempos de una medida (1 calculos) en segundos
+  version       bloque  grid  potencias  CPU>GPU f  CPU>GPU p     kernel    GPU>CPU      total  Sp kern.  Sp total     Error
+  cuda_hilo         32    32   0.000006   0.002377   0.000016   0.188662   0.000019   0.191086     21.08     20.81   0.0e+00 OK
+  cuda_hilo         64    16   0.000006   0.002369   0.000015   0.187013   0.000019   0.189424     21.26     20.99   0.0e+00 OK
+  cuda_hilo        128     8   0.000005   0.002347   0.000018   0.209308   0.000016   0.211698     19.00     18.79   0.0e+00 OK
+  cuda_hilo        256     4   0.000005   0.002355   0.000015   0.338914   0.000014   0.341303     11.73     11.65   0.0e+00 OK
+  cuda_hilo        512     2   0.000005   0.002377   0.000016   0.645324   0.000019   0.647735      6.16      6.14   0.0e+00 OK
+  cuda_hilo       1024     1   0.000006   0.002536   0.000017   1.333762   0.000018   1.336322      2.98      2.98   0.0e+00 OK
+  cuda_bloque       32  1000   0.000006   0.002236   0.000012   0.025786   0.000020   0.028065    154.22    141.70   3.6e-15 OK
+  cuda_bloque       64  1000   0.000006   0.002215   0.000012   0.025833   0.000014   0.028087    153.94    141.59   4.1e-15 OK
+  cuda_bloque      128  1000   0.000006   0.002222   0.000012   0.025151   0.000019   0.027415    158.12    145.06   3.9e-15 OK
+  cuda_bloque      256  1000   0.000005   0.002222   0.000013   0.024697   0.000014   0.026954    161.02    147.54   4.1e-15 OK
+  cuda_bloque      512  1000   0.000007   0.002206   0.000012   0.024692   0.000013   0.026935    161.06    147.64   3.9e-15 OK
+  cuda_bloque     1024  1000   0.000007   0.002209   0.000012   0.024644   0.000018   0.026895    161.37    147.86   3.7e-15 OK
+
+Desglose de la GPU anadido a resultados/benchmark_20261228_0930/gpu.csv
+Resultados anadidos a resultados/benchmark_20261228_0930/cpu.csv
+Verificacion automatica: 24 resultado(s) comparado(s) con la secuencial, todos correctos (error maximo 4.1e-15, tolerancia 1e-9)
+Resultado en memoria: 1 punto(s) calculado(s) y 24 lectura(s) sin recalcular.

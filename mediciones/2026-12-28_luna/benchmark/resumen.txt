@@ -1,0 +1,139 @@
+Benchmark (completo), 2026-12-28 09:47, 16 min
+Tiempos de UN calculo en ms; speedup frente a la secuencial (mediana de 5).
+
+=== Parte 1 (-O2) ===
+--- S: grad -r 50 200
+   OpenMP  omp_collapse   12 hilos    speedup    8.97
+   OpenMP  omp_dynamic    12 hilos    speedup    8.56
+   secuencial                             0.584 ms
+   GPU     cuda_bloque    normal  bloque  512: total     0.058 ms (kernel    0.016, copias   0.037)  speedup   10.00
+   GPU     cuda_bloque    pinned  bloque  256: total     0.058 ms (kernel    0.015, copias   0.038)  speedup    9.99
+   GPU     cuda_bloque_t  normal  bloque  512: total     0.058 ms (kernel    0.016, copias   0.037)  speedup   10.05
+   GPU     cuda_bloque_t  pinned  bloque  256: total     0.058 ms (kernel    0.015, copias   0.038)  speedup   10.05
+   GPU     cuda_hilo      normal  bloque   64: total     0.460 ms (kernel    0.414, copias   0.041)  speedup    1.27
+   GPU     cuda_hilo      pinned  bloque   64: total     0.460 ms (kernel    0.416, copias   0.039)  speedup    1.27
+   kernel (ms) por tamano de bloque, memoria normal:
+     bloque    cuda_hilo  cuda_bloque  cuda_bloque_t
+         32        0.476        0.034          0.036
+         64        0.414        0.023          0.024
+        128        0.414        0.017          0.017
+        256        0.414        0.015          0.014
+        512        0.416        0.016          0.016
+       1024        0.416        0.018          0.018
+--- M: grad -r 200 1000
+   OpenMP  omp_collapse   12 hilos    speedup   11.61
+   OpenMP  omp_dynamic    12 hilos    speedup    9.66
+   secuencial                            40.211 ms
+   GPU     cuda_bloque    normal  bloque  256: total     0.467 ms (kernel    0.264, copias   0.197)  speedup   85.92
+   GPU     cuda_bloque    pinned  bloque  256: total     0.380 ms (kernel    0.265, copias   0.109)  speedup  105.77
+   GPU     cuda_bloque_t  normal  bloque  256: total     0.413 ms (kernel    0.211, copias   0.196)  speedup   97.37
+   GPU     cuda_bloque_t  pinned  bloque  128: total     0.320 ms (kernel    0.211, copias   0.104)  speedup  125.62
+   GPU     cuda_hilo      normal  bloque  128: total     9.661 ms (kernel    9.455, copias   0.200)  speedup    4.16
+   GPU     cuda_hilo      pinned  bloque  128: total     9.609 ms (kernel    9.494, copias   0.109)  speedup    4.18
+   kernel (ms) por tamano de bloque, memoria normal:
+     bloque    cuda_hilo  cuda_bloque  cuda_bloque_t
+         32        9.613        0.447          0.548
+         64        9.498        0.330          0.330
+        128        9.455        0.273          0.211
+        256       14.405        0.264          0.211
+        512       14.402        0.265          0.215
+       1024       14.404        0.273          0.230
+--- L: grad -r 500 4000
+   OpenMP  omp_collapse   12 hilos    speedup   11.90
+   OpenMP  omp_dynamic    12 hilos    speedup   11.91
+   secuencial                           963.919 ms
+   GPU     cuda_bloque    normal  bloque 1024: total     7.078 ms (kernel    6.035, copias   1.035)  speedup  136.14
+   GPU     cuda_bloque    pinned  bloque 1024: total     6.830 ms (kernel    6.082, copias   0.741)  speedup  141.04
+   GPU     cuda_bloque_t  normal  bloque  512: total     6.213 ms (kernel    5.172, copias   1.032)  speedup  155.20
+   GPU     cuda_bloque_t  pinned  bloque   64: total     5.923 ms (kernel    5.196, copias   0.719)  speedup  162.75
+   GPU     cuda_hilo      normal  bloque   64: total    94.675 ms (kernel   93.600, copias   1.069)  speedup   10.18
+   GPU     cuda_hilo      pinned  bloque   64: total    94.594 ms (kernel   93.845, copias   0.744)  speedup   10.18
+   kernel (ms) por tamano de bloque, memoria normal:
+     bloque    cuda_hilo  cuda_bloque  cuda_bloque_t
+         32       95.132        8.247          7.857
+         64       93.600        6.987          5.198
+        128      103.316        6.658          5.266
+        256      169.339        6.545          5.223
+        512      327.313        6.394          5.172
+       1024      327.260        6.035          5.362
+--- XL: grad -r 1000 4000
+   OpenMP  omp_collapse   12 hilos    speedup   11.72
+   OpenMP  omp_dynamic    12 hilos    speedup   11.78
+   secuencial                          3972.370 ms
+   GPU     cuda_bloque    normal  bloque 1024: total    26.895 ms (kernel   24.644, copias   2.239)  speedup  147.86
+   GPU     cuda_bloque    pinned  bloque  512: total    26.203 ms (kernel   24.766, copias   1.427)  speedup  151.41
+   GPU     cuda_bloque_t  normal  bloque  512: total    21.541 ms (kernel   19.353, copias   2.178)  speedup  183.80
+   GPU     cuda_bloque_t  pinned  bloque  512: total    20.750 ms (kernel   19.343, copias   1.396)  speedup  191.44
+   GPU     cuda_hilo      normal  bloque   64: total   189.424 ms (kernel  187.013, copias   2.403)  speedup   20.99
+   GPU     cuda_hilo      pinned  bloque   64: total   191.017 ms (kernel  189.579, copias   1.430)  speedup   20.77
+   kernel (ms) por tamano de bloque, memoria normal:
+     bloque    cuda_hilo  cuda_bloque  cuda_bloque_t
+         32      188.662       25.786         19.573
+         64      187.013       25.833         21.209
+        128      209.308       25.151         19.915
+        256      338.914       24.697         19.644
+        512      645.324       24.692         19.353
+       1024     1333.762       24.644         19.863
+--- J3: jac -r 200 3 1000
+   OpenMP  omp_collapse   12 hilos    speedup   11.11
+   OpenMP  omp_dynamic    12 hilos    speedup   11.35
+   secuencial                           120.359 ms
+   GPU     cuda_bloque    normal  bloque  512: total     1.162 ms (kernel    0.762, copias   0.395)  speedup  103.52
+   GPU     cuda_bloque    pinned  bloque  256: total     1.017 ms (kernel    0.759, copias   0.252)  speedup  118.41
+   GPU     cuda_bloque_t  normal  bloque   64: total     1.020 ms (kernel    0.616, copias   0.395)  speedup  118.02
+   GPU     cuda_bloque_t  pinned  bloque   64: total     0.863 ms (kernel    0.616, copias   0.241)  speedup  139.46
+   GPU     cuda_hilo      normal  bloque   64: total    10.119 ms (kernel    9.716, copias   0.396)  speedup   11.90
+   GPU     cuda_hilo      pinned  bloque   64: total     9.976 ms (kernel    9.716, copias   0.253)  speedup   12.07
+   kernel (ms) por tamano de bloque, memoria normal:
+     bloque    cuda_hilo  cuda_bloque  cuda_bloque_t
+         32        9.898        0.823          0.817
+         64        9.716        0.798          0.616
+        128       10.815        0.772          0.831
+        256       17.199        0.759          0.626
+        512       33.181        0.762          0.627
+       1024       39.404        0.795          0.677
+--- J3XL: jac -r 1000 3 1334
+   OpenMP  omp_collapse   12 hilos    speedup   10.56
+   OpenMP  omp_dynamic    12 hilos    speedup   12.04
+   secuencial                          3838.210 ms
+   GPU     cuda_bloque    normal  bloque  512: total    26.745 ms (kernel   24.425, copias   2.309)  speedup  143.72
+   GPU     cuda_bloque    pinned  bloque  256: total    26.042 ms (kernel   24.599, copias   1.432)  speedup  147.71
+   GPU     cuda_bloque_t  normal  bloque  256: total    21.673 ms (kernel   19.491, copias   2.172)  speedup  177.23
+   GPU     cuda_bloque_t  pinned  bloque  512: total    20.898 ms (kernel   19.467, copias   1.421)  speedup  183.67
+   GPU     cuda_hilo      normal  bloque   64: total    64.731 ms (kernel   62.385, copias   2.336)  speedup   59.38
+   GPU     cuda_hilo      pinned  bloque   64: total    64.259 ms (kernel   62.812, copias   1.437)  speedup   59.86
+   kernel (ms) por tamano de bloque, memoria normal:
+     bloque    cuda_hilo  cuda_bloque  cuda_bloque_t
+         32       63.370       25.781         21.041
+         64       62.385       24.741         20.009
+        128       69.903       24.467         19.540
+        256      113.539       24.426         19.491
+        512      216.600       24.425         19.471
+       1024      444.391       24.539         21.156
+
+=== Parte 2 (niveles de optimizacion, 12 hilos) ===
+--- M: grad -r 200 1000
+   -O0  secuencial   121.660 ms | mejor OpenMP: omp_collapse 11.58   | mejor GPU: cuda_bloque b256 0.544 ms (speedup 223.52)
+   -O1  secuencial    41.226 ms | mejor OpenMP: omp_collapse 10.95   | mejor GPU: cuda_bloque b256 0.468 ms (speedup 88.05)
+   -O2  secuencial    40.201 ms | mejor OpenMP: omp_collapse 11.59   | mejor GPU: cuda_bloque b256 0.477 ms (speedup 84.35)
+   -O3  secuencial    40.155 ms | mejor OpenMP: omp_collapse 11.61   | mejor GPU: cuda_bloque b256 0.476 ms (speedup 84.34)
+--- L: grad -r 500 4000
+   -O0  secuencial  2967.421 ms | mejor OpenMP: omp_dynamic 11.90    | mejor GPU: cuda_bloque b128 7.628 ms (speedup 389.04)
+   -O1  secuencial   987.787 ms | mejor OpenMP: omp_dynamic 11.87    | mejor GPU: cuda_bloque b256 7.548 ms (speedup 130.88)
+   -O2  secuencial   963.766 ms | mejor OpenMP: omp_dynamic 11.91    | mejor GPU: cuda_bloque b256 7.658 ms (speedup 125.85)
+   -O3  secuencial   963.832 ms | mejor OpenMP: omp_dynamic 11.93    | mejor GPU: cuda_bloque b256 7.685 ms (speedup 125.42)
+--- J3: jac -r 200 3 1000
+   -O0  secuencial   364.831 ms | mejor OpenMP: omp_dynamic 11.86    | mejor GPU: cuda_bloque b256 1.447 ms (speedup 252.10)
+   -O1  secuencial   123.901 ms | mejor OpenMP: omp_dynamic 11.33    | mejor GPU: cuda_bloque b256 1.170 ms (speedup 105.89)
+   -O2  secuencial   120.378 ms | mejor OpenMP: omp_dynamic 11.42    | mejor GPU: cuda_bloque b256 1.177 ms (speedup 102.30)
+   -O3  secuencial   119.788 ms | mejor OpenMP: omp_dynamic 11.36    | mejor GPU: cuda_bloque b256 1.174 ms (speedup 101.97)
+
+Registros por hilo (ptxas):
+-O0 ptxas info    : Used 49 registers, used 1 barriers, 408 bytes cmem[0]
+-O0 ptxas info    : Used 44 registers, used 0 barriers, 408 bytes cmem[0]
+-O1 ptxas info    : Used 42 registers, used 1 barriers, 408 bytes cmem[0]
+-O1 ptxas info    : Used 38 registers, used 0 barriers, 408 bytes cmem[0]
+-O2 ptxas info    : Used 42 registers, used 1 barriers, 408 bytes cmem[0]
+-O2 ptxas info    : Used 39 registers, used 0 barriers, 408 bytes cmem[0]
+-O3 ptxas info    : Used 42 registers, used 1 barriers, 408 bytes cmem[0]
+-O3 ptxas info    : Used 39 registers, used 0 barriers, 408 bytes cmem[0]
